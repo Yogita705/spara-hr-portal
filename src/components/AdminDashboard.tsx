@@ -320,6 +320,19 @@ export default function AdminDashboard({
     return `${l.type?.replace('_', ' ') || 'Leave'} (${l.days_count || 1}d)`;
   };
 
+  const formatReason = (raw?: string | null) => {
+    if (!raw) return '—';
+    return (
+      raw
+        .trim()
+        .replace(/^Bimari \(Sick\)/i, 'Sick')
+        .replace(/^Shaadi \(Marriage\)/i, 'Marriage')
+        .replace(/^Gharelu Kaam \(Personal\)/i, 'Personal Work')
+        .replace(/^Gaon Jaana \(Native\)/i, 'Native Visit')
+        .replace(/^Other:\s*/i, '') || '—'
+    );
+  };
+
   const pendingLeavesCount = allLeaves.filter((l) => l.status === 'pending').length;
   const onLeaveTodayList = allLeaves.filter(
     (l) => l.status === 'approved' && l.start_date <= todayIST && (l.end_date || l.start_date) >= todayIST
@@ -1096,13 +1109,13 @@ export default function AdminDashboard({
                                     <span className="text-[11px] text-slate-400">· {l.applicant.department}</span>
                                   )}
                                 </div>
-                                <p className="text-[11px] text-slate-500 truncate">
+                                <p className="text-[11px] text-slate-500 line-clamp-2 break-words">
                                   <span className="font-mono font-medium text-slate-700">
                                     {formatDate(l.start_date)}{l.end_date && l.end_date !== l.start_date ? ` → ${formatDate(l.end_date)}` : ''}
                                   </span>
                                   <span className="mx-1.5 text-slate-300">·</span>
                                   <span>{formatLeaveDuration(l)}</span>
-                                  {l.reason ? ` — ${l.reason}` : ''}
+                                  {l.reason ? ` — ${formatReason(l.reason)}` : ''}
                                 </p>
                               </div>
                             </div>
@@ -1151,7 +1164,9 @@ export default function AdminDashboard({
                                     ₹{Number(a.amount).toLocaleString('en-IN')}
                                   </span>
                                 </div>
-                                <p className="text-[11px] text-slate-500 truncate">{a.reason || 'Salary Advance'}</p>
+                                <p className="text-[11px] text-slate-500 line-clamp-2 break-words">
+                                  {(typeof a.reason === 'string' ? a.reason.replace(/^\[EMI:\s*[^\]]+\]\s*/i, '') : a.reason) || 'Salary Advance'}
+                                </p>
                               </div>
                             </div>
 
@@ -1423,8 +1438,8 @@ export default function AdminDashboard({
 
                       {/* Reason & Office Remark */}
                       {l.reason && (
-                        <p className="text-xs italic text-slate-700 bg-slate-50 rounded-lg p-2 border border-slate-100">
-                          “{l.reason}”
+                        <p className="text-xs text-slate-800 bg-slate-50 rounded-lg p-2 border border-slate-100 whitespace-pre-wrap break-words">
+                          {formatReason(l.reason)}
                         </p>
                       )}
                       {l.remarks && (
@@ -1587,8 +1602,8 @@ export default function AdminDashboard({
                           {/* Col 5: Reason & Attachment */}
                           <td className="px-4 py-3.5 whitespace-nowrap">
                             <div className="flex flex-col items-start gap-1">
-                              <span className="whitespace-nowrap font-medium italic text-slate-800" title={l.reason || 'No reason'}>
-                                {l.reason ? `“${l.reason}”` : '—'}
+                            <span className="whitespace-nowrap font-medium text-slate-800" title={formatReason(l.reason)}>
+                                {formatReason(l.reason)}
                               </span>
                               {l.attachment_url && (
                                 <button
@@ -2045,7 +2060,7 @@ export default function AdminDashboard({
                               {l.end_date && l.end_date !== l.start_date ? `${formatDate(l.start_date)} → ${formatDate(l.end_date)}` : formatDate(l.start_date)} · {formatLeaveDuration(l)}
                             </span>
                           </div>
-                          {l.reason && <p className="text-xs text-slate-600 italic">“{l.reason}”</p>}
+                          {l.reason && <p className="text-xs text-slate-700 whitespace-pre-wrap break-words">{formatReason(l.reason)}</p>}
                           {l.remarks && <p className="text-[11px] text-amber-800">Note: {l.remarks}</p>}
                         </div>
                         <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
@@ -2075,7 +2090,9 @@ export default function AdminDashboard({
                               ₹{Number(a.amount).toLocaleString('en-IN')}
                             </span>
                           </div>
-                          <p className="text-xs text-slate-600">{a.reason || 'Salary Advance'}</p>
+                          <p className="text-xs text-slate-600 whitespace-pre-wrap break-words">
+                            {(typeof a.reason === 'string' ? a.reason.replace(/^\[EMI:\s*[^\]]+\]\s*/i, '') : a.reason) || 'Salary Advance'}
+                          </p>
                         </div>
                         <div className="shrink-0">{statusBadge(a.status)}</div>
                       </div>
@@ -2553,10 +2570,10 @@ export default function AdminDashboard({
                         className="mt-0.5 block min-h-[22px] w-full border-0 bg-transparent p-0 text-[13px] font-semibold text-slate-900 focus:outline-none focus:ring-0"
                       >
                         <option value="" disabled>-- Select Reason --</option>
-                        <option value="Bimari (Sick)">🤒 Sick</option>
-                        <option value="Shaadi (Marriage)">💍 Marriage</option>
-                        <option value="Gharelu Kaam (Personal)">🏠 Personal Work</option>
-                        <option value="Gaon Jaana (Native)">🚆 Native Visit</option>
+                        <option value="Sick">🤒 Sick</option>
+                        <option value="Marriage">💍 Marriage</option>
+                        <option value="Personal Work">🏠 Personal Work</option>
+                        <option value="Native Visit">🚆 Native Visit</option>
                         <option value="Doctor">🩺 Doctor</option>
                         <option value="Other">📝 Other</option>
                       </select>
@@ -2648,9 +2665,12 @@ export default function AdminDashboard({
                       setIsSubmitting(true);
                       const finalEndDate = leaveType === 'full_day' ? (endDate || startDate) : startDate;
                       const daysCount = myComputedDays();
-                      const fullReason = leaveCustomReason
-                        ? `${leaveReasonCategory}: ${leaveCustomReason}`
-                        : leaveReasonCategory;
+                      const fullReason =
+                        leaveReasonCategory === 'Other' && leaveCustomReason.trim()
+                          ? leaveCustomReason.trim()
+                          : leaveCustomReason.trim()
+                          ? `${leaveReasonCategory}: ${leaveCustomReason.trim()}`
+                          : leaveReasonCategory;
 
                       const res = await applyLeaveAction({
                         userId: currentUser.id,

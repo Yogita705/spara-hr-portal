@@ -253,8 +253,17 @@ export default function MobileStaffView({
     return diff > 0 ? diff : 1;
   };
 
-  const isMarriage = reasonCategory.includes('Marriage') || reasonCategory.includes('Shaadi');
-  const isSick = (reasonCategory.includes('Sick') || reasonCategory.includes('Doctor') || reasonCategory.includes('Tabiyat')) && computedDays() > 2;
+  const isMarriage =
+    reasonCategory.includes('Marriage') ||
+    reasonCategory.includes('Shaadi') ||
+    reasonCategory.includes('शादी');
+  const isSick =
+    (reasonCategory.includes('Sick') ||
+      reasonCategory.includes('Doctor') ||
+      reasonCategory.includes('Tabiyat') ||
+      reasonCategory.includes('बीमारी') ||
+      reasonCategory.includes('डॉक्टर')) &&
+    computedDays() > 2;
   const isAttachmentRequired = isMarriage || isSick;
 
   // Advance form
@@ -337,9 +346,12 @@ export default function MobileStaffView({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            <button
+          <button
               type="button"
-              onClick={() => setLang(lang === 'hi' ? 'en' : 'hi')}
+              onClick={() => {
+                setLang(lang === 'hi' ? 'en' : 'hi');
+                setReasonCategory('');
+              }}
               className="rounded-lg border border-zinc-800 bg-zinc-900/90 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-zinc-300 transition active:scale-95"
             >
               {lang === 'hi' ? 'EN' : 'हिं'}
@@ -773,11 +785,11 @@ export default function MobileStaffView({
                   <option value="" disabled>
                     {t('-- वजह चुनें --', '-- Select Reason --')}
                   </option>
-                  <option value="Bimari (Sick)">{t('🤒 बीमारी', '🤒 Sick')}</option>
-                  <option value="Shaadi (Marriage)">{t('💍 शादी', '💍 Marriage')}</option>
-                  <option value="Gharelu Kaam (Personal)">{t('🏠 घरेलू काम', '🏠 Personal Work')}</option>
-                  <option value="Gaon Jaana (Native)">{t('🚆 गांव जाना', '🚆 Native Visit')}</option>
-                  <option value="Doctor">{t('🩺 डॉक्टर', '🩺 Doctor')}</option>
+                  <option value={t('बीमारी', 'Sick')}>{t('🤒 बीमारी', '🤒 Sick')}</option>
+                  <option value={t('शादी', 'Marriage')}>{t('💍 शादी', '💍 Marriage')}</option>
+                  <option value={t('घरेलू काम', 'Personal Work')}>{t('🏠 घरेलू काम', '🏠 Personal Work')}</option>
+                  <option value={t('गांव जाना', 'Native Visit')}>{t('🚆 गांव जाना', '🚆 Native Visit')}</option>
+                  <option value={t('डॉक्टर', 'Doctor')}>{t('🩺 डॉक्टर', '🩺 Doctor')}</option>
                   <option value="Other">{t('📝 अन्य', '📝 Other')}</option>
                 </select>
               </div>
@@ -870,9 +882,13 @@ export default function MobileStaffView({
                 setBusy(true);
                 const finalEndDate = leaveType === 'full_day' ? (endDate || startDate) : startDate;
                 const daysCount = computedDays();
-                const fullReason = customReason
-                  ? `${reasonCategory}: ${customReason}`
-                  : reasonCategory;
+                const trimmedCustom = customReason.trim();
+                const fullReason =
+                  reasonCategory === 'Other'
+                    ? trimmedCustom || t('अन्य', 'Other')
+                    : trimmedCustom
+                    ? `${reasonCategory}: ${trimmedCustom}`
+                    : reasonCategory;
 
                 const res = await applyLeaveAction({
                   userId: currentUser.id,
