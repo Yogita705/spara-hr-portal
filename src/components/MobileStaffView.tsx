@@ -308,9 +308,9 @@ export default function MobileStaffView({
   };
 
   return (
-    <div className="mx-auto flex h-[100dvh] w-full max-w-md flex-col overflow-hidden bg-gradient-to-b from-[#EAEFF8] via-[#F2F5FB] to-[#E6ECF6] text-slate-900 antialiased">
+    <div className="mx-auto flex h-[100dvh] w-full max-w-md flex-col overflow-hidden bg-[#F4F6F9] text-slate-900 antialiased">
       {/* Slim Fixed App Header */}
-      <header className="shrink-0 border-b border-emerald-500/20 bg-gradient-to-r from-[#090D16] via-[#0F172A] to-[#0B2228] px-4 py-3 text-white shadow-sm">
+      <header className="shrink-0 border-b border-zinc-800/80 bg-[#090D16] px-4 py-3 text-white">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 font-mono text-xs font-bold text-slate-950 shadow-[0_0_15px_rgba(52,211,153,0.25)]">
@@ -444,11 +444,11 @@ export default function MobileStaffView({
         {/* HOME */}
         {activeTab === 'home' && (
           <>
-            {/* Refined Tinted Balance Strip */}
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/20 bg-gradient-to-r from-emerald-50/85 via-white to-teal-50/60 px-3.5 py-2.5 shadow-2xs">
+            {/* Compact Quota Strip */}
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 shadow-2xs">
               <div className="flex min-w-0 items-center gap-2">
-                <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500 ring-2 ring-emerald-500/20" />
-                <span className="truncate font-mono text-[10px] font-semibold tracking-wider text-slate-600 uppercase">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+                <span className="truncate font-mono text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
                   {t('बची छुट्टी', 'Leaves Left')}
                 </span>
               </div>
@@ -457,26 +457,26 @@ export default function MobileStaffView({
                   {remainingLeaves}
                   <span className="text-[11px] font-normal text-slate-400">/{currentUser.annual_leave_quota}d</span>
                 </span>
-                <span className="rounded-md border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-emerald-700">
+                <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-slate-500">
                   USED {currentUser.leaves_used}d
                 </span>
               </div>
             </div>
 
-            {/* Colorful Action Launchpad */}
-            <div className="grid grid-cols-3 gap-2.5">
+            {/* Action Launchpad */}
+            <div className="grid grid-cols-3 gap-3">
               <button
                 onClick={() => setActiveTab('leave')}
-                className="flex flex-col items-start justify-between rounded-2xl border border-sky-200/80 bg-gradient-to-br from-sky-50 via-white to-blue-50/90 p-3.5 text-left shadow-xs transition active:scale-[0.97]"
+                className="flex flex-col items-start justify-between rounded-2xl border border-slate-200/80 bg-white p-3.5 text-left shadow-2xs transition hover:border-slate-300 active:scale-[0.98]"
               >
-                <div className="mb-2.5 flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm shadow-sky-500/25">
+                <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl border border-sky-100 bg-sky-50 text-sky-600">
                   <Calendar className="h-4 w-4" />
                 </div>
                 <div>
                   <span className="block text-xs font-bold text-slate-900 leading-snug">
                     {t('छुट्टी मांगें', 'Leave')}
                   </span>
-                  <span className="font-mono text-[10px] font-medium text-sky-600">
+                  <span className="font-mono text-[10px] text-slate-400">
                     {t('अनुमति', 'Time-off')}
                   </span>
                 </div>
@@ -484,16 +484,16 @@ export default function MobileStaffView({
 
               <button
                 onClick={() => setActiveTab('advance')}
-                className="flex flex-col items-start justify-between rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50 via-white to-teal-50/90 p-3.5 text-left shadow-xs transition active:scale-[0.97]"
+                className="flex flex-col items-start justify-between rounded-2xl border border-slate-200/80 bg-white p-3.5 text-left shadow-2xs transition hover:border-slate-300 active:scale-[0.98]"
               >
-                <div className="mb-2.5 flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm shadow-emerald-500/25">
+                <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-100 bg-emerald-50 text-emerald-600">
                   <IndianRupee className="h-4 w-4" />
                 </div>
                 <div>
                   <span className="block text-xs font-bold text-slate-900 leading-snug">
                     {t('एडवांस पैसा', 'Advance')}
                   </span>
-                  <span className="font-mono text-[10px] font-medium text-emerald-600">
+                  <span className="font-mono text-[10px] text-slate-400">
                     {t('EMI लोन', 'Payout')}
                   </span>
                 </div>
@@ -501,16 +501,16 @@ export default function MobileStaffView({
 
               <button
                 onClick={() => setActiveTab('store')}
-                className="flex flex-col items-start justify-between rounded-2xl border border-purple-200/80 bg-gradient-to-br from-violet-50 via-white to-purple-50/90 p-3.5 text-left shadow-xs transition active:scale-[0.97]"
+                className="flex flex-col items-start justify-between rounded-2xl border border-slate-200/80 bg-white p-3.5 text-left shadow-2xs transition hover:border-slate-300 active:scale-[0.98]"
               >
-                <div className="mb-2.5 flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 text-white shadow-sm shadow-purple-500/25">
+                <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl border border-purple-100 bg-purple-50 text-purple-600">
                   <Package className="h-4 w-4" />
                 </div>
                 <div>
                   <span className="block text-xs font-bold text-slate-900 leading-snug">
                     {t('सामान / वर्दी', 'Store')}
                   </span>
-                  <span className="font-mono text-[10px] font-medium text-purple-600">
+                  <span className="font-mono text-[10px] text-slate-400">
                     {t('सप्लाई / IT', 'Indent')}
                   </span>
                 </div>
@@ -519,20 +519,20 @@ export default function MobileStaffView({
 
             {/* Activity Feed */}
             <div className="pt-1">
-              <div className="mb-2.5 flex items-center justify-between">
+              <div className="mb-3 flex items-center justify-between">
                 <h3 className="font-mono text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                   {t('मेरी अर्ज़ियाँ', 'Recent Activity')}
                 </h3>
-                <span className="rounded-full bg-slate-200/70 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-600">
+                <span className="font-mono text-[10px] text-slate-400">
                   {myLeaves.length + myAdvances.length + myStoreRequests.length} items
                 </span>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {myLeaves.map((l) => (
                   <div
                     key={l.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 border-l-4 border-l-sky-500 bg-white p-3.5 shadow-2xs"
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs"
                   >
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-slate-900 capitalize">
@@ -552,7 +552,7 @@ export default function MobileStaffView({
                 {myAdvances.map((a) => (
                   <div
                     key={a.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 border-l-4 border-l-emerald-500 bg-white p-3.5 shadow-2xs"
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs"
                   >
                     <div className="min-w-0">
                       <p className="font-mono text-xs font-bold text-slate-900">
@@ -567,7 +567,7 @@ export default function MobileStaffView({
                 {myStoreRequests.map((s) => (
                   <div
                     key={s.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 border-l-4 border-l-purple-500 bg-white p-3.5 shadow-2xs"
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs"
                   >
                     <div className="min-w-0">
                       <p className="truncate text-xs font-bold text-slate-900">{s.title}</p>
@@ -654,7 +654,7 @@ export default function MobileStaffView({
                     onClick={() => setLeaveType(item.key as any)}
                     className={`rounded-lg py-1.5 text-xs font-semibold transition ${
                       leaveType === item.key
-                        ? 'bg-sky-600 text-white shadow-xs'
+                        ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-950/5'
                         : 'text-slate-500 hover:text-slate-800'
                     }`}
                   >
@@ -863,7 +863,7 @@ export default function MobileStaffView({
                   setActiveTab('home');
                 }
               }}
-              className="mt-4 w-full shrink-0 rounded-xl bg-gradient-to-r from-sky-600 to-blue-600 py-3 text-xs font-semibold text-white shadow-md shadow-sky-600/20 transition active:scale-[0.99] disabled:from-slate-200 disabled:to-slate-200 disabled:text-slate-400 disabled:shadow-none"
+              className="mt-4 w-full shrink-0 rounded-xl bg-[#090D16] py-3 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 active:scale-[0.99] disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
             >
               {busy ? t('भेजा जा रहा है...', 'Submitting...') : t('छुट्टी की अर्जी भेजें', 'Submit Leave Request')}
             </button>
@@ -923,7 +923,7 @@ export default function MobileStaffView({
                       onClick={() => setAdvInstallments(months)}
                       className={`rounded-lg border py-1.5 text-[11px] font-semibold transition ${
                         advInstallments === months
-                          ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs shadow-emerald-600/20'
+                          ? 'border-[#090D16] bg-[#090D16] text-white shadow-2xs'
                           : 'border-slate-200 bg-slate-50 text-slate-600'
                       }`}
                     >
@@ -1004,7 +1004,7 @@ export default function MobileStaffView({
                   setActiveTab('home');
                 }
               }}
-              className="mt-3 w-full shrink-0 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 py-3 text-xs font-semibold text-white shadow-md shadow-emerald-600/20 transition active:scale-[0.99] disabled:from-slate-200 disabled:to-slate-200 disabled:text-slate-400 disabled:shadow-none"
+              className="mt-3 w-full shrink-0 rounded-xl bg-[#090D16] py-3 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 active:scale-[0.99] disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
             >
               {busy ? t('भेजा जा रहा है...', 'Sending...') : t('एडवांस की अर्जी भेजें', 'Submit Advance Request')}
             </button>
@@ -1085,7 +1085,7 @@ export default function MobileStaffView({
                   setActiveTab('home');
                 }
               }}
-              className="mt-4 w-full shrink-0 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 py-3 text-xs font-semibold text-white shadow-md shadow-purple-600/20 transition active:scale-[0.99] disabled:from-slate-200 disabled:to-slate-200 disabled:text-slate-400 disabled:shadow-none"
+              className="mt-4 w-full shrink-0 rounded-xl bg-[#090D16] py-3 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 active:scale-[0.99] disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
             >
               {busy ? t('भेजा जा रहा है...', 'Sending...') : t('रिक्वेस्ट भेजें', 'Submit Requirement')}
             </button>
@@ -1116,17 +1116,7 @@ export default function MobileStaffView({
                   }
                 }}
                 className={`relative flex flex-col items-center justify-center rounded-xl py-1.5 transition active:scale-95 ${
-                  active
-                    ? nav.id === 'leave'
-                      ? 'bg-sky-600 text-white shadow-xs shadow-sky-600/25'
-                      : nav.id === 'advance'
-                      ? 'bg-emerald-600 text-white shadow-xs shadow-emerald-600/25'
-                      : nav.id === 'store'
-                      ? 'bg-purple-600 text-white shadow-xs shadow-purple-600/25'
-                      : nav.id === 'alerts'
-                      ? 'bg-amber-500 text-white shadow-xs shadow-amber-500/25'
-                      : 'bg-[#090D16] text-white shadow-xs'
-                    : 'text-slate-500 hover:text-slate-900'
+                  active ? 'bg-[#090D16] text-white' : 'text-slate-500 hover:text-slate-900'
                 }`}
               >
                 <Icon className="h-4 w-4" />
