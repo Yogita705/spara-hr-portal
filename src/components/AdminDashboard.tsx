@@ -764,7 +764,7 @@ export default function AdminDashboard({
         </header> 
 
         {/* Content View */}
-        <main className="p-3.5 pb-24 sm:p-8 sm:pb-8 space-y-4 sm:space-y-6">
+        <main className="p-3.5 pb-24 sm:p-5 sm:pb-8 space-y-3 sm:space-y-4">
         {msg && (
             <div
               className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-bold shadow-2xs ${
@@ -982,49 +982,47 @@ export default function AdminDashboard({
               (showAdvances ? queueAdvances.length : 0) +
               (showStore ? queueStore.length : 0);
 
-            return (
-              <div className="space-y-5">
-                {/* Clean Light Header (Zero Duplicate Chips) */}
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-                  <div>
-                    <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-slate-950">
+              return (
+                <div className="space-y-4">
+                {/* Compact Inline Header */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <h1 className="text-sm font-semibold tracking-tight text-slate-950">
                       Operations Overview
                     </h1>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {readableDate} · Real-time approvals and workforce availability
-                    </p>
+                    <span className="text-[11px] text-slate-400">· {readableDate}</span>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => router.refresh()}
-                    className="self-start sm:self-auto inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition"
                   >
                     <RotateCcw className="h-3 w-3 text-slate-400" />
                     <span>Refresh</span>
                   </button>
                 </div>
 
-                {/* Unified 4-Cell Segmented Metric Strip */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 overflow-hidden rounded-xl border border-slate-200/90 bg-white divide-x divide-y lg:divide-y-0 divide-slate-200/80 shadow-2xs">
+                {/* Compact 4-Card Metric Strip */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                   {kpis.map((kpi) => (
                     <button
                       key={kpi.label}
                       type="button"
                       onClick={kpi.onClick}
-                      className="group flex flex-col justify-between p-4 sm:p-5 text-left transition hover:bg-slate-50/70"
+                      className="group flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 text-left shadow-2xs transition hover:border-slate-300 hover:bg-slate-50/70"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-medium text-slate-500">{kpi.label}</span>
                         <span className={`h-1.5 w-1.5 rounded-full ${kpi.dot}`} />
                       </div>
-                      <div className="mt-2.5 flex items-baseline justify-between gap-2">
-                        <span className="text-2xl font-semibold tracking-tight text-slate-950 tabular-nums">
+                      <div className="mt-1 flex items-baseline justify-between gap-2">
+                        <span className="text-lg font-semibold tracking-tight text-slate-950 tabular-nums">
                           {kpi.value}
                         </span>
                         <ArrowUpRight className="h-3.5 w-3.5 text-slate-300 opacity-0 transition group-hover:opacity-100 group-hover:text-slate-600" />
                       </div>
-                      <span className="mt-1 text-[11px] text-slate-500 truncate">{kpi.sub}</span>
+                      <span className="mt-0.5 text-[11px] text-slate-500 truncate">{kpi.sub}</span>
                     </button>
                   ))}
                 </div>
