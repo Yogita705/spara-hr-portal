@@ -1031,8 +1031,8 @@ export default function AdminDashboard({
                 {/* Equal-Height 2-Column Workspace */}
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-stretch">
                   {/* Action Queue */}
-                  <section className="lg:col-span-12 flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white overflow-x-clip shadow-2xs">
-                    <div>
+                  <section className="lg:col-span-12 flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs">
+                    <div className="max-h-[60dvh] sm:max-h-[calc(100dvh-300px)] overflow-y-auto overscroll-contain">
                       <div className="sticky top-0 z-20 rounded-t-xl flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 bg-white/95 backdrop-blur-md px-4 py-3">
                         <div className="flex items-center gap-2">
                           <h2 className="text-xs font-semibold text-slate-900">Action Queue</h2>
