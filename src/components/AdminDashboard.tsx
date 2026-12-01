@@ -534,7 +534,7 @@ export default function AdminDashboard({
               <div className="min-w-0">
                 <p className="truncate text-xs font-bold text-white">{currentUser.full_name}</p>
                 <p className="text-[10px] text-slate-400 font-mono">
-                  {currentUser.emp_code} • <span className="uppercase text-emerald-400 font-bold">{currentUser.role}</span>
+                {currentUser.emp_code} • <span className="uppercase text-emerald-400 font-bold">{currentUser.role === 'hr_mdo' ? 'HR / MDO' : currentUser.role === 'accounts' ? 'Accounts' : currentUser.role === 'store' ? 'Store' : 'Management'}</span>
                 </p>
               </div>
             </div>
@@ -920,7 +920,7 @@ export default function AdminDashboard({
             <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
               <div className="border-b border-slate-200 bg-slate-50/50 p-4">
                 <h2 className="text-sm font-bold text-slate-900">Salary Advances & 4-Guarantor Pipeline</h2>
-                <p className="text-xs text-slate-500">Track guarantor consents, boss approvals, and payout disbursements</p>
+                <p className="text-xs text-slate-500">Track guarantor consents, management approvals, and payout disbursements</p>
               </div>
 
               <div className="divide-y divide-slate-100">
@@ -1120,12 +1120,12 @@ export default function AdminDashboard({
                               <option value="hr_mdo">HR / MDO Authority</option>
                               <option value="accounts">Accounts Authority</option>
                               <option value="store">Store Authority</option>
-                              <option value="boss">MD / Boss</option>
+                              <option value="boss">Executive Authority</option>
                             </select>
                           ) : (
                             <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-700">
-                              {s.role}
-                            </span>
+  {s.role === 'hr_mdo' ? 'HR / MDO' : s.role === 'boss' ? 'Management' : s.role}
+</span>
                           )}
                         </td>
                       </tr>
