@@ -384,9 +384,10 @@ export default function MobileStaffView({
         </div>
       </header>
 
-      <div className="flex flex-1 min-h-0 flex-col space-y-3 overflow-y-auto overscroll-contain px-3.5 py-3">
+      <div className="flex flex-1 min-h-0 flex-col space-y-3 overflow-y-auto overscroll-contain px-3.5 pt-0 pb-3">
+        <div aria-hidden="true" />
         {activeTab !== 'home' && (
-          <div className="flex shrink-0 items-center justify-between">
+          <div className="sticky top-0 z-20 -mx-3.5 flex shrink-0 items-center justify-between border-b border-slate-200/70 bg-[#F4F6F9]/95 px-3.5 py-2 backdrop-blur-md">
             <button
               type="button"
               onClick={() => setActiveTab('home')}
@@ -538,7 +539,7 @@ export default function MobileStaffView({
 
             {/* Activity Feed */}
             <div className="pt-1">
-              <div className="mb-3 flex items-center justify-between">
+              <div className="sticky top-0 z-10 -mx-3.5 mb-2 flex items-center justify-between bg-[#F4F6F9]/95 px-3.5 py-2 backdrop-blur-md">
                 <h3 className="font-mono text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                   {t('मेरी अर्ज़ियाँ', 'Recent Activity')}
                 </h3>
@@ -611,7 +612,7 @@ export default function MobileStaffView({
         {/* ALERTS TAB */}
         {activeTab === 'alerts' && (
           <div className="space-y-2.5">
-            <div className="flex items-center justify-between pb-1">
+            <div className="sticky top-0 z-10 -mx-3.5 flex items-center justify-between bg-[#F4F6F9]/95 px-3.5 py-2 backdrop-blur-md">
               <h2 className="text-sm font-black uppercase tracking-wider text-slate-700">Audit & Updates Feed</h2>
               <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">
                 {notifications.length} events

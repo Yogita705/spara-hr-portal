@@ -709,9 +709,9 @@ export default function AdminDashboard({
       </aside>
 
       {/* ================= 2. MAIN WORKSPACE WITH GRIDS & SOFTWARE AESTHETICS ================= */}
-      <div className={`flex-1 min-w-0 flex flex-col transition-all duration-300 ${sidebarOpen ? 'md:ml-64' : 'md:ml-0'} ml-0`}>
+      <div className={`flex-1 min-w-0 flex flex-col h-[100dvh] overflow-hidden transition-all duration-300 ${sidebarOpen ? 'md:ml-64' : 'md:ml-0'} ml-0`}>
         {/* Top Breadcrumb & Status Bar */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200/80 bg-white/90 backdrop-blur-xl px-3.5 sm:px-6">
+        <header className="shrink-0 z-30 flex h-14 items-center justify-between border-b border-slate-200/80 bg-white/95 backdrop-blur-xl px-3.5 sm:px-6">
           <div className="flex items-center gap-2.5 sm:gap-3">
             <button
               onClick={() => {
@@ -764,7 +764,8 @@ export default function AdminDashboard({
         </header> 
 
         {/* Content View */}
-        <main className="p-3.5 pb-24 sm:p-5 sm:pb-8 space-y-3 sm:space-y-4">
+        <main className="flex-1 overflow-y-auto overscroll-contain px-3.5 pt-0 pb-24 sm:px-5 sm:pt-0 sm:pb-8 space-y-3 sm:space-y-4">
+          <div aria-hidden="true" />
         {msg && (
             <div
               className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-bold shadow-2xs ${
@@ -1030,9 +1031,9 @@ export default function AdminDashboard({
                 {/* Equal-Height 2-Column Workspace */}
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-stretch">
                   {/* Action Queue */}
-                  <section className="lg:col-span-12 flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs">
+                  <section className="lg:col-span-12 flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white overflow-x-clip shadow-2xs">
                     <div>
-                      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 px-4 py-3">
+                      <div className="sticky top-0 z-20 rounded-t-xl flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 bg-white/95 backdrop-blur-md px-4 py-3">
                         <div className="flex items-center gap-2">
                           <h2 className="text-xs font-semibold text-slate-900">Action Queue</h2>
                           <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600 tabular-nums">
@@ -1229,9 +1230,9 @@ export default function AdminDashboard({
 
           {/* ================= TAB: LEAVES DATA GRID ================= */}
           {tab === 'leaves' && canSeeLeaves && (
-            <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+            <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-x-clip">
               {/* Header Bar */}
-              <div className="flex flex-col gap-3 border-b border-slate-200/80 bg-slate-50/70 p-3.5 sm:px-5 sm:py-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="sticky top-0 z-20 rounded-t-xl flex flex-col gap-3 border-b border-slate-200/80 bg-slate-50/95 backdrop-blur-md p-3.5 sm:px-5 sm:py-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <div className="flex items-center gap-2">
                     <h2 className="text-xs font-bold tracking-tight text-slate-900 uppercase">Leave Requests</h2>
@@ -1430,9 +1431,9 @@ export default function AdminDashboard({
               </div>
 
               {/* Desktop View: Real Data Table Grid */}
-              <div className="hidden sm:block overflow-x-auto">
+              <div className="hidden sm:block max-h-[calc(100dvh-210px)] overflow-auto">
                 <table className="w-full border-collapse text-left text-xs">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50/95 backdrop-blur-md text-[11px] font-bold uppercase tracking-wider text-slate-600">
                     <tr>
                       <th className="px-4 py-3.5">Employee</th>
                       <th className="px-4 py-3.5">Leave Period</th>
@@ -1635,8 +1636,8 @@ export default function AdminDashboard({
 
           {/* ================= TAB: ADVANCES ================= */}
           {tab === 'advances' && canSeeAdvances && (
-            <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-              <div className="flex flex-col gap-3 border-b border-slate-200/80 bg-slate-50/70 p-3.5 sm:px-5 sm:py-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-x-clip">
+              <div className="sticky top-0 z-20 rounded-t-xl flex flex-col gap-3 border-b border-slate-200/80 bg-slate-50/95 backdrop-blur-md p-3.5 sm:px-5 sm:py-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <div className="flex items-center gap-2">
                     <h2 className="text-xs font-bold tracking-tight text-slate-900 uppercase">Salary Advances</h2>
@@ -1761,8 +1762,8 @@ export default function AdminDashboard({
 
           {/* ================= TAB: STORE ================= */}
           {tab === 'store' && canSeeStore && (
-            <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-              <div className="flex flex-col gap-3 border-b border-slate-200/80 bg-slate-50/70 p-3.5 sm:px-5 sm:py-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-x-clip">
+              <div className="sticky top-0 z-20 rounded-t-xl flex flex-col gap-3 border-b border-slate-200/80 bg-slate-50/95 backdrop-blur-md p-3.5 sm:px-5 sm:py-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <div className="flex items-center gap-2">
                     <h2 className="text-xs font-bold tracking-tight text-slate-900 uppercase">Store & Supplies</h2>
@@ -1888,8 +1889,8 @@ export default function AdminDashboard({
             );
 
             return (
-              <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-                <div className="flex flex-col gap-3 border-b border-slate-200/80 bg-slate-50/70 p-3.5 sm:px-5 sm:py-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-x-clip">
+                <div className="sticky top-0 z-20 rounded-t-xl flex flex-col gap-3 border-b border-slate-200/80 bg-slate-50/95 backdrop-blur-md p-3.5 sm:px-5 sm:py-3.5 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <h2 className="text-xs font-bold tracking-tight text-slate-900 uppercase">Action History / Archive</h2>
                     <p className="text-[11px] text-slate-500 mt-0.5">All approved, rejected, settled &amp; issued records</p>
@@ -2018,8 +2019,8 @@ export default function AdminDashboard({
 
           {/* ================= TAB: STAFF DIRECTORY ================= */}
           {tab === 'staff' && canSeeStaff && (
-            <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-              <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-x-clip">
+              <div className="sticky top-0 z-20 rounded-t-xl flex flex-col gap-3 border-b border-slate-200 bg-slate-50/95 backdrop-blur-md p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h2 className="text-sm font-bold text-slate-900">SPARA Staff Directory ({filteredStaff.length})</h2>
                   <p className="text-xs text-slate-500">Employee database and dynamic authority assignment</p>
@@ -2089,9 +2090,9 @@ export default function AdminDashboard({
                 })}
               </div>
 
-              <div className="hidden sm:block overflow-x-auto">
+              <div className="hidden sm:block max-h-[calc(100dvh-210px)] overflow-auto">
                 <table className="w-full border-collapse text-left text-xs">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50/95 backdrop-blur-md text-[11px] font-bold uppercase tracking-wider text-slate-600">
                     <tr>
                       <th className="px-4 py-3">Employee</th>
                       <th className="px-4 py-3">Department</th>
