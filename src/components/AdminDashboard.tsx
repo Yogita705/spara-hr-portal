@@ -361,13 +361,13 @@ export default function AdminDashboard({
         <div>
           {/* Brand Header with subtle glow */}
           <div className="flex h-14 items-center justify-between border-b border-zinc-800/70 px-4">
-            <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5">
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-400 to-teal-500 font-mono font-bold text-slate-950 shadow-[0_0_15px_rgba(52,211,153,0.3)] text-xs">
                 S
               </div>
               <div>
-                <div className="text-[11px] font-mono font-bold tracking-wider text-zinc-200 uppercase">SPARA // OPS</div>
-                <div className="text-[10px] font-medium text-zinc-500">v2.4 Kernel Portal</div>
+                <div className="text-[12px] font-bold tracking-wider text-zinc-100 uppercase">SPARA HQ</div>
+                <div className="text-[10px] font-medium text-zinc-400">Enterprise Operations</div>
               </div>
             </div>
             <button
@@ -482,7 +482,7 @@ export default function AdminDashboard({
               >
                 <div className="flex items-center gap-2.5">
                   <UserCheck className="h-4 w-4 text-emerald-400" />
-                  <span>My Quota & Requests</span>
+                  <span>Personal Desk</span>
                 </div>
                 <span className="text-[11px] font-bold text-emerald-400">
                   {Number(currentUser.annual_leave_quota) - Number(currentUser.leaves_used)} Left
@@ -627,49 +627,51 @@ export default function AdminDashboard({
           {tab === 'leaves' && canSeeLeaves && (
             <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
               {/* Header Bar */}
-              <div className="flex flex-col gap-3 border-b border-slate-200/80 bg-slate-50/70 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-3 border-b border-slate-200/80 bg-slate-50/70 p-3.5 sm:px-5 sm:py-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="text-xs font-bold tracking-tight text-slate-900 uppercase">Leave Requests Stream</h2>
-                    <span className="font-mono text-[10px] text-slate-400">({filteredLeaves.length} records)</span>
+                    <h2 className="text-xs font-bold tracking-tight text-slate-900 uppercase">Leave Requests</h2>
+                    <span className="rounded-full bg-slate-200/80 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-600">
+                      {filteredLeaves.length}
+                    </span>
                   </div>
-                  <p className="text-[11px] text-slate-500">Live operational ledger & quota decrement engine</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">Review and approve staff leave applications</p>
                 </div>
 
-                {/* Filter and Search Bar */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative">
-                    <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+                {/* Filter and Search Bar: Full width stack on mobile, inline on desktop */}
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+                  <div className="relative w-full sm:w-56">
+                    <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
                     <input
                       type="text"
                       placeholder="Search employee or code..."
                       value={leaveSearch}
                       onChange={(e) => setLeaveSearch(e.target.value)}
-                      className="h-7 w-52 rounded-md border border-slate-200 bg-white pl-8 pr-2.5 font-mono text-[11px] text-slate-900 outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-300"
+                      className="h-8 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 text-xs text-slate-900 outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-300 transition"
                     />
                   </div>
 
-                  <div className="flex items-center rounded-md border border-slate-200 bg-white p-0.5 text-[11px] font-medium text-slate-600 shadow-2xs">
+                  <div className="grid grid-cols-3 sm:flex items-center rounded-lg border border-slate-200 bg-white p-1 text-[11px] font-semibold text-slate-600 shadow-2xs">
                     <button
                       onClick={() => setFilterStatus('all')}
-                      className={`rounded-md px-2.5 py-1 text-xs transition ${
-                        filterStatus === 'all' ? 'bg-slate-900 font-bold text-white' : 'hover:text-slate-900'
+                      className={`rounded-md py-1.5 sm:px-2.5 sm:py-1 text-center text-xs transition ${
+                        filterStatus === 'all' ? 'bg-slate-900 font-bold text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
                       All ({allLeaves.length})
                     </button>
                     <button
                       onClick={() => setFilterStatus('pending')}
-                      className={`rounded-md px-2.5 py-1 text-xs transition ${
-                        filterStatus === 'pending' ? 'bg-amber-600 font-bold text-white' : 'hover:text-slate-900'
+                      className={`rounded-md py-1.5 sm:px-2.5 sm:py-1 text-center text-xs transition ${
+                        filterStatus === 'pending' ? 'bg-amber-600 font-bold text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
                       Pending ({pendingLeavesCount})
                     </button>
                     <button
                       onClick={() => setFilterStatus('resolved')}
-                      className={`rounded-md px-2.5 py-1 text-xs transition ${
-                        filterStatus === 'resolved' ? 'bg-slate-900 font-bold text-white' : 'hover:text-slate-900'
+                      className={`rounded-md py-1.5 sm:px-2.5 sm:py-1 text-center text-xs transition ${
+                        filterStatus === 'resolved' ? 'bg-slate-900 font-bold text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
                       Resolved
@@ -1110,7 +1112,7 @@ export default function AdminDashboard({
                 {/* Header & Quota Metric */}
                 <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                   <div>
-                    <h3 className="text-sm font-bold text-slate-900">Senior Request Desk</h3>
+                    <h3 className="text-sm font-bold text-slate-900">Personal Desk</h3>
                     <p className="text-xs text-slate-500">Apply for leaves, salary advance, or store requirements</p>
                   </div>
                   <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-right">
