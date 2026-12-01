@@ -53,17 +53,24 @@ export async function reviewLeaveAction(
     return { error: 'Only MDO or Boss can approve/reject leaves.' };
   }
 
-  // 1. Fetch leave request details
-  const { data: leave, error: fetchErr } = await supabaseAdmin
+  // 1. Atomically claim & update ONLY if status is still 'pending' (prevents double-tap / concurrent double quota cut)
+  const { data: leave, error } = await supabaseAdmin
     .from('leave_requests')
-    .select('id, user_id, days_count, status')
+    .update({
+      status: decision,
+      remarks: remarks || null,
+      reviewed_by: reviewerId,
+      reviewed_at: new Date().toISOString(),
+    })
     .eq('id', leaveId)
-    .single();
+    .eq('status', 'pending')
+    .select('id, user_id, days_count')
+    .maybeSingle();
 
-  if (fetchErr || !leave) return { error: 'Leave request not found.' };
-  if (leave.status !== 'pending') return { error: 'This request has already been reviewed.' };
+  if (error) return { error: error.message };
+  if (!leave) return { error: 'Leave request not found or already reviewed.' };
 
-  // 2. ONLY cut leaves quota if decision is APPROVED (Rejected will NOT cut any quota)
+  // 2. ONLY cut leaves quota if decision is APPROVED
   if (decision === 'approved') {
     const { data: emp } = await supabaseAdmin
       .from('employees')
@@ -79,19 +86,6 @@ export async function reviewLeaveAction(
         .eq('id', leave.user_id);
     }
   }
-
-  // 3. Update leave request status & remarks
-  const { error } = await supabaseAdmin
-    .from('leave_requests')
-    .update({
-      status: decision,
-      remarks: remarks || null,
-      reviewed_by: reviewerId,
-      reviewed_at: new Date().toISOString(),
-    })
-    .eq('id', leaveId);
-
-  if (error) return { error: error.message };
 
   // 4. Send clear notification to employee
   await supabaseAdmin.from('notifications').insert({
@@ -128,6 +122,7 @@ export async function applyAdvanceAction(formData: {
 
   if (error) return { error: error.message };
   revalidatePath('/');
+  revalidatePath('/dashboard');
   return { success: true, advanceId: data };
 }
 
@@ -170,10 +165,12 @@ export async function bossReviewAdvanceAction(
       remarks: remarks || null,
     })
     .eq('id', advanceId)
+    .neq('status', 'paid_settled')
     .select('user_id, amount')
-    .single();
+    .maybeSingle();
 
   if (error) return { error: error.message };
+  if (!adv) return { error: 'Advance not found or already settled.' };
 
   if (!approve) {
     await supabaseAdmin
@@ -210,10 +207,12 @@ export async function accountsSettleAdvanceAction(advanceId: string, accountsUse
       accounts_settled_at: new Date().toISOString(),
     })
     .eq('id', advanceId)
+    .eq('status', 'approved_for_accounts')
     .select('user_id, amount')
-    .single();
+    .maybeSingle();
 
   if (error) return { error: error.message };
+  if (!adv) return { error: 'Advance must be approved by Boss/HR before settlement.' };
 
   await supabaseAdmin
     .from('advance_guarantors')
@@ -268,14 +267,23 @@ export async function updateStoreStatusAction(
       ? { status: nextStatus, store_completed_by: actorId, store_completed_at: new Date().toISOString() }
       : { status: nextStatus, mdo_reviewed_by: actorId, mdo_reviewed_at: new Date().toISOString() };
 
-  const { data: req, error } = await supabaseAdmin
-    .from('store_requests')
-    .update(payload)
-    .eq('id', requestId)
-    .select('user_id, title')
-    .single();
-
-  if (error) return { error: error.message };
+      let query = supabaseAdmin
+      .from('store_requests')
+      .update(payload)
+      .eq('id', requestId);
+  
+    if (nextStatus === 'issued_completed') {
+      query = query.eq('status', 'approved_to_store');
+    } else {
+      query = query.neq('status', 'issued_completed');
+    }
+  
+    const { data: req, error } = await query
+      .select('user_id, title')
+      .maybeSingle();
+  
+    if (error) return { error: error.message };
+    if (!req) return { error: 'Invalid store request state transition.' };
 
   const titleMap = {
     approved_to_store: '📦 Request Approved - Store Dispatch',
@@ -307,6 +315,7 @@ export async function markNotificationsReadAction(userId: string) {
     .eq('user_id', userId)
     .eq('is_read', false);
   revalidatePath('/');
+  revalidatePath('/dashboard');
 }
 export async function updateEmployeeRoleAction(
   targetUserId: string,
@@ -386,15 +395,22 @@ export async function revertLeaveApprovalAction(
     return { error: 'Only MDO or Boss can revoke approvals.' };
   }
 
-  // 2. Fetch the approved leave
-  const { data: leave, error: fetchErr } = await supabaseAdmin
+  // 2. Atomically revert ONLY if currently 'approved' (prevents double quota refund)
+  const { data: leave, error: revertErr } = await supabaseAdmin
     .from('leave_requests')
-    .select('*')
+    .update({
+      status: 'pending',
+      remarks: reason ? `[Revoked: ${reason}]` : null,
+      reviewed_by: null,
+      reviewed_at: null,
+    })
     .eq('id', leaveId)
-    .single();
+    .eq('status', 'approved')
+    .select('id, user_id, days_count, start_date')
+    .maybeSingle();
 
-  if (fetchErr || !leave) return { error: 'Leave request not found.' };
-  if (leave.status !== 'approved') return { error: 'Only approved leaves can be revoked.' };
+  if (revertErr) return { error: revertErr.message };
+  if (!leave) return { error: 'Leave request not found or no longer approved.' };
 
   // 3. Refund used quota back to the employee
   const { data: emp } = await supabaseAdmin
@@ -411,17 +427,6 @@ export async function revertLeaveApprovalAction(
       .update({ leaves_used: newUsed })
       .eq('id', leave.user_id);
   }
-
-// 4. Update leave status back to PENDING (Queue me wapas aa jayegi)
-await supabaseAdmin
-.from('leave_requests')
-.update({
-  status: 'pending',
-  remarks: null,
-  reviewed_by: null,
-  reviewed_at: null,
-})
-.eq('id', leaveId);
 
 // Alert employee
 await supabaseAdmin.from('notifications').insert({

@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation';
 import { supabaseAdmin } from '@/lib/supabase/server';
 import AdminDashboard from '@/components/AdminDashboard';
 
+export const dynamic = 'force-dynamic';
+
 export default async function DashboardPage() {
   const cookieStore = await cookies();
   const userId = cookieStore.get('spara_user_id')?.value;
@@ -14,7 +16,9 @@ export default async function DashboardPage() {
     .eq('id', userId)
     .single();
 
-  if (!currentUser || currentUser.role === 'staff') redirect('/');
+  if (!currentUser || currentUser.is_active === false || currentUser.role === 'staff') {
+    redirect('/');
+  }
 
   const [
     { data: allLeaves },
@@ -26,25 +30,25 @@ export default async function DashboardPage() {
     { data: myStore },
     { data: guarantorRequests },
     ] = await Promise.all([
+      supabaseAdmin
+      .from('leave_requests')
+      .select('*, applicant:employees!leave_requests_user_id_fkey(full_name, emp_code, department, annual_leave_quota, leaves_used)')
+      .order('created_at', { ascending: false })
+      .limit(100),
     supabaseAdmin
-    .from('leave_requests')
-    .select('*, applicant:employees!leave_requests_user_id_fkey(full_name, emp_code, department, annual_leave_quota, leaves_used)')
-    .order('created_at', { ascending: false })
-    .limit(50),
+      .from('advance_requests')
+      .select('*, applicant:employees!advance_requests_user_id_fkey(full_name, emp_code, department), guarantors:advance_guarantors(consent_status, guarantor:employees(full_name))')
+      .order('created_at', { ascending: false })
+      .limit(100),
     supabaseAdmin
-    .from('advance_requests')
-    .select('*, applicant:employees!advance_requests_user_id_fkey(full_name, emp_code, department), guarantors:advance_guarantors(consent_status, guarantor:employees(full_name))')
-    .order('created_at', { ascending: false })
-    .limit(50),
-    supabaseAdmin
-    .from('store_requests')
-    .select('*, applicant:employees!store_requests_user_id_fkey(full_name, emp_code, department)')
-    .order('created_at', { ascending: false })
-    .limit(50),
+      .from('store_requests')
+      .select('*, applicant:employees!store_requests_user_id_fkey(full_name, emp_code, department)')
+      .order('created_at', { ascending: false })
+      .limit(100),
     supabaseAdmin.from('employees').select('*').eq('is_active', true).order('emp_code'),
     supabaseAdmin.from('advance_guarantors').select('guarantor_user_id').eq('is_active_lock', true),
-    supabaseAdmin.from('leave_requests').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
-    supabaseAdmin.from('store_requests').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
+    supabaseAdmin.from('leave_requests').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(30),
+    supabaseAdmin.from('store_requests').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(30),
     supabaseAdmin
       .from('advance_guarantors')
       .select('*, advance:advance_requests(id, amount, reason, applicant:employees!advance_requests_user_id_fkey(full_name, emp_code))')

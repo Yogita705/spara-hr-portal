@@ -22,6 +22,8 @@ import {
   Clock,
   Menu,
   ArrowLeft,
+  LayoutDashboard,
+  ArrowUpRight,
 } from 'lucide-react';
 import {
   reviewLeaveAction,
@@ -65,13 +67,7 @@ export default function AdminDashboard({
   myStore: any[];
   guarantorRequests: any[];
 }) {
-  const defaultTab =
-    currentUser.role === 'accounts'
-      ? 'advances'
-      : currentUser.role === 'store'
-      ? 'store'
-      : 'leaves';
-  const [tab, setTab] = useState<'leaves' | 'advances' | 'store' | 'staff' | 'my'>(defaultTab);
+  const [tab, setTab] = useState<'overview' | 'leaves' | 'advances' | 'store' | 'staff' | 'my'>('overview');
 
   const canSeeLeaves = currentUser.role === 'hr_mdo' || currentUser.role === 'boss';
   const canSeeAdvances = currentUser.role === 'accounts' || currentUser.role === 'boss';
@@ -81,7 +77,14 @@ export default function AdminDashboard({
   const [staffSearch, setStaffSearch] = useState('');
   const [leaveSearch, setLeaveSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'pending' | 'resolved'>('all');
+  const [queueFilter, setQueueFilter] = useState<'all' | 'leave' | 'advance' | 'store'>('all');
+  const [advanceSearch, setAdvanceSearch] = useState('');
+  const [advanceFilter, setAdvanceFilter] = useState<'all' | 'action' | 'done'>('all');
+  const [storeSearch, setStoreSearch] = useState('');
+  const [storeFilter, setStoreFilter] = useState<'all' | 'action' | 'done'>('all');
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
+  const [msgIsError, setMsgIsError] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true); // Desktop hide/show
   const [mobileOpen, setMobileOpen] = useState(false);  // Mobile hide/show
 
@@ -90,6 +93,35 @@ export default function AdminDashboard({
   const [actionInput, setActionInput] = useState('');
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const router = useRouter();
+
+  const showFeedback = (text: string, isError = false) => {
+    setMsgIsError(isError);
+    setMsg(text);
+  };
+
+  const runRowAction = async (
+    rowId: string,
+    fn: () => Promise<{ success?: boolean; error?: string } | undefined>,
+    successMsg?: string
+  ) => {
+    if (busyId) return false;
+    setBusyId(rowId);
+    try {
+      const res = await fn();
+      if (res?.error) {
+        showFeedback(res.error, true);
+        return false;
+      }
+      if (successMsg) showFeedback(successMsg, false);
+      router.refresh();
+      return true;
+    } catch {
+      showFeedback('Network error. Please try again.', true);
+      return false;
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   // Real-time toast state with distinct alert categories
   const [liveToast, setLiveToast] = useState<{
@@ -121,6 +153,7 @@ export default function AdminDashboard({
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
       osc.start();
       osc.stop(ctx.currentTime + 0.45);
+      setTimeout(() => { ctx.close().catch(() => {}); }, 600);
 
       // 2. High-End Spoken Voice Alert
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -235,13 +268,65 @@ export default function AdminDashboard({
     ? allStore.filter((s) => ['approved_to_store', 'issued_completed'].includes(s.status))
     : allStore;
 
+  const filteredAdvances = visibleAdvances.filter((a) => {
+    const q = advanceSearch.toLowerCase();
+    const matchesSearch =
+      !q ||
+      a.applicant?.full_name?.toLowerCase().includes(q) ||
+      a.applicant?.emp_code?.toLowerCase().includes(q) ||
+      a.reason?.toLowerCase().includes(q);
+    if (!matchesSearch) return false;
+    const isDone = ['paid_settled', 'rejected_by_boss', 'guarantor_rejected'].includes(a.status);
+    if (advanceFilter === 'action') return !isDone;
+    if (advanceFilter === 'done') return isDone;
+    return true;
+  });
+
+  const filteredStore = visibleStore.filter((s) => {
+    const q = storeSearch.toLowerCase();
+    const matchesSearch =
+      !q ||
+      s.title?.toLowerCase().includes(q) ||
+      s.applicant?.full_name?.toLowerCase().includes(q) ||
+      s.applicant?.emp_code?.toLowerCase().includes(q) ||
+      s.category?.toLowerCase().includes(q);
+    if (!matchesSearch) return false;
+    const isDone = ['issued_completed', 'rejected_by_mdo'].includes(s.status);
+    if (storeFilter === 'action') return !isDone;
+    if (storeFilter === 'done') return isDone;
+    return true;
+  });
+
+  const todayIST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+
   const pendingLeavesCount = allLeaves.filter((l) => l.status === 'pending').length;
+  const onLeaveTodayList = allLeaves.filter(
+    (l) => l.status === 'approved' && l.start_date <= todayIST && (l.end_date || l.start_date) >= todayIST
+  );
+  const onLeaveTodayCount = onLeaveTodayList.length;
+
+  const bossPendingAdvances = allAdvances.filter((a) => a.status === 'pending_boss');
+  const accountsPayableAdvances = allAdvances.filter((a) => a.status === 'approved_for_accounts');
+  const settledAdvances = allAdvances.filter((a) => a.status === 'paid_settled');
+
+  const bossPendingAmount = bossPendingAdvances.reduce((sum, a) => sum + Number(a.amount || 0), 0);
+  const accountsPayableAmount = accountsPayableAdvances.reduce((sum, a) => sum + Number(a.amount || 0), 0);
+  const settledAdvancesAmount = settledAdvances.reduce((sum, a) => sum + Number(a.amount || 0), 0);
+  const totalExposureAmount = bossPendingAmount + accountsPayableAmount;
+
+  const pendingMdoStoreCount = allStore.filter((s) => s.status === 'pending_mdo').length;
+  const readyToIssueStoreCount = allStore.filter((s) => s.status === 'approved_to_store').length;
+  const issuedStoreCount = allStore.filter((s) => s.status === 'issued_completed').length;
+  const lockedStaffCount = staffDirectory.filter((s) => s.isLocked).length;
+
+  const bossMyActionCount = pendingLeavesCount + bossPendingAdvances.length + pendingMdoStoreCount;
+
   const actionAdvancesCount = isAccounts
-    ? allAdvances.filter((a) => a.status === 'approved_for_accounts').length
+    ? accountsPayableAdvances.length
     : allAdvances.filter((a) => ['waiting_guarantors', 'pending_boss', 'approved_for_accounts'].includes(a.status)).length;
   const actionStoreCount = isStore
-    ? allStore.filter((s) => s.status === 'approved_to_store').length
-    : allStore.filter((s) => ['pending_mdo', 'approved_to_store'].includes(s.status)).length;
+    ? readyToIssueStoreCount
+    : pendingMdoStoreCount + readyToIssueStoreCount;
 
   const filteredStaff = staffDirectory.filter(
     (s) =>
@@ -347,29 +432,29 @@ export default function AdminDashboard({
   };
 
   const statusBadge = (status: string) => {
-    const isApproved = ['approved', 'approved_for_accounts', 'paid_settled', 'issued_completed'].includes(status);
-    const isRejected = ['rejected', 'rejected_by_boss', 'rejected_by_mdo', 'guarantor_rejected'].includes(status);
-
-    if (isApproved) {
-      return (
-        <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-emerald-600">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 ring-2 ring-emerald-500/20" />
-          APPROVED
-        </span>
-      );
-    }
-    if (isRejected) {
-      return (
-        <span className="inline-flex items-center gap-1.5 rounded-md border border-rose-500/20 bg-rose-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-rose-600">
-          <span className="h-1.5 w-1.5 rounded-full bg-rose-500 ring-2 ring-rose-500/20" />
-          REJECTED
-        </span>
-      );
-    }
+    const map: Record<string, { label: string; style: string; dot: string }> = {
+      approved: { label: 'APPROVED', style: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700', dot: 'bg-emerald-500' },
+      paid_settled: { label: 'PAID & SETTLED', style: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700', dot: 'bg-emerald-500' },
+      issued_completed: { label: 'ISSUED', style: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700', dot: 'bg-emerald-500' },
+      approved_for_accounts: { label: 'AT ACCOUNTS', style: 'border-sky-500/25 bg-sky-500/10 text-sky-700', dot: 'bg-sky-500 animate-pulse' },
+      approved_to_store: { label: 'AT STORE', style: 'border-purple-500/25 bg-purple-500/10 text-purple-700', dot: 'bg-purple-500 animate-pulse' },
+      pending_boss: { label: 'AWAITING BOSS', style: 'border-amber-500/25 bg-amber-500/10 text-amber-700', dot: 'bg-amber-500 animate-pulse' },
+      waiting_guarantors: { label: '4 GUARANTORS', style: 'border-amber-500/25 bg-amber-500/10 text-amber-700', dot: 'bg-amber-500 animate-pulse' },
+      pending_mdo: { label: 'MDO REVIEW', style: 'border-amber-500/25 bg-amber-500/10 text-amber-700', dot: 'bg-amber-500 animate-pulse' },
+      rejected: { label: 'REJECTED', style: 'border-rose-500/20 bg-rose-500/10 text-rose-700', dot: 'bg-rose-500' },
+      rejected_by_boss: { label: 'REJECTED', style: 'border-rose-500/20 bg-rose-500/10 text-rose-700', dot: 'bg-rose-500' },
+      rejected_by_mdo: { label: 'REJECTED', style: 'border-rose-500/20 bg-rose-500/10 text-rose-700', dot: 'bg-rose-500' },
+      guarantor_rejected: { label: 'DECLINED', style: 'border-rose-500/20 bg-rose-500/10 text-rose-700', dot: 'bg-rose-500' },
+    };
+    const cfg = map[status] || {
+      label: 'PENDING',
+      style: 'border-amber-500/25 bg-amber-500/10 text-amber-700',
+      dot: 'bg-amber-500 animate-pulse',
+    };
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-amber-700">
-        <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
-        PENDING
+      <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider ${cfg.style}`}>
+        <span className={`h-1.5 w-1.5 rounded-full ${cfg.dot}`} />
+        {cfg.label}
       </span>
     );
   };
@@ -423,6 +508,25 @@ export default function AdminDashboard({
               Management Modules
             </div>
 
+            <button
+              onClick={() => { setTab('overview'); setMobileOpen(false); }}
+              className={`group flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
+                tab === 'overview'
+                  ? 'bg-zinc-800/90 font-semibold text-white ring-1 ring-white/10 shadow-xs'
+                  : 'text-zinc-400 hover:bg-zinc-900/60 hover:text-zinc-200'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <LayoutDashboard className={`h-4 w-4 transition-colors ${tab === 'overview' ? 'text-emerald-400' : 'text-zinc-500 group-hover:text-zinc-300'}`} />
+                <span className="tracking-tight">Dashboard</span>
+              </div>
+              {totalPending > 0 && (
+                <span className="font-mono text-[10px] font-semibold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.2 rounded">
+                  {totalPending}
+                </span>
+              )}
+            </button>
+
             {canSeeLeaves && (
               <button
                 onClick={() => { setTab('leaves'); setMobileOpen(false); }}
@@ -447,77 +551,77 @@ export default function AdminDashboard({
 {canSeeAdvances && (
               <button
                 onClick={() => { setTab('advances'); setMobileOpen(false); }}
-                className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold transition ${
+                className={`group flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
                   tab === 'advances'
-                    ? 'bg-slate-800/90 font-bold text-white shadow-xs'
-                    : 'text-slate-400 hover:bg-slate-900 hover:text-white'
+                    ? 'bg-zinc-800/90 font-semibold text-white ring-1 ring-white/10 shadow-xs'
+                    : 'text-zinc-400 hover:bg-zinc-900/60 hover:text-zinc-200'
                 }`}
               >
                 <div className="flex items-center gap-2.5">
-                  <IndianRupee className="h-4 w-4 text-blue-400" />
-                  <span>Salary Advances</span>
+                  <IndianRupee className={`h-4 w-4 transition-colors ${tab === 'advances' ? 'text-emerald-400' : 'text-zinc-500 group-hover:text-zinc-300'}`} />
+                  <span className="tracking-tight">Salary Advances</span>
                 </div>
                 {actionAdvancesCount > 0 && (
-                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-500/20 px-1.5 text-[10px] font-bold text-blue-300 border border-blue-500/30">
+                  <span className="font-mono text-[10px] font-semibold text-zinc-200 bg-zinc-800 border border-zinc-700 px-1.5 py-0.2 rounded">
                     {actionAdvancesCount}
                   </span>
                 )}
               </button>
             )}
 
-{canSeeStore && (
+            {canSeeStore && (
               <button
                 onClick={() => { setTab('store'); setMobileOpen(false); }}
-                className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold transition ${
+                className={`group flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
                   tab === 'store'
-                    ? 'bg-slate-800/90 font-bold text-white shadow-xs'
-                    : 'text-slate-400 hover:bg-slate-900 hover:text-white'
+                    ? 'bg-zinc-800/90 font-semibold text-white ring-1 ring-white/10 shadow-xs'
+                    : 'text-zinc-400 hover:bg-zinc-900/60 hover:text-zinc-200'
                 }`}
               >
                 <div className="flex items-center gap-2.5">
-                  <Package className="h-4 w-4 text-purple-400" />
-                  <span>Store & Repairs</span>
+                  <Package className={`h-4 w-4 transition-colors ${tab === 'store' ? 'text-emerald-400' : 'text-zinc-500 group-hover:text-zinc-300'}`} />
+                  <span className="tracking-tight">Store &amp; Repairs</span>
                 </div>
                 {actionStoreCount > 0 && (
-                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-purple-500/20 px-1.5 text-[10px] font-bold text-purple-300 border border-purple-500/30">
+                  <span className="font-mono text-[10px] font-semibold text-zinc-200 bg-zinc-800 border border-zinc-700 px-1.5 py-0.2 rounded">
                     {actionStoreCount}
                   </span>
                 )}
               </button>
             )}
 
-{canSeeStaff && (
+            {canSeeStaff && (
               <button
                 onClick={() => { setTab('staff'); setMobileOpen(false); }}
-                className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold transition ${
+                className={`group flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
                   tab === 'staff'
-                    ? 'bg-slate-800/90 font-bold text-white shadow-xs'
-                    : 'text-slate-400 hover:bg-slate-900 hover:text-white'
+                    ? 'bg-zinc-800/90 font-semibold text-white ring-1 ring-white/10 shadow-xs'
+                    : 'text-zinc-400 hover:bg-zinc-900/60 hover:text-zinc-200'
                 }`}
               >
                 <div className="flex items-center gap-2.5">
-                  <Users className="h-4 w-4 text-indigo-400" />
-                  <span>Staff Directory</span>
+                  <Users className={`h-4 w-4 transition-colors ${tab === 'staff' ? 'text-emerald-400' : 'text-zinc-500 group-hover:text-zinc-300'}`} />
+                  <span className="tracking-tight">Staff Directory</span>
                 </div>
-                <span className="text-[11px] font-mono text-slate-500">{staffDirectory.length}</span>
+                <span className="text-[10px] font-mono text-zinc-500">{staffDirectory.length}</span>
               </button>
             )}
 
-{!isChanniSir && (
+            {!isChanniSir && (
               <button
                 onClick={() => { setTab('my'); setMobileOpen(false); }}
-                className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold transition ${
+                className={`group flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
                   tab === 'my'
-                    ? 'bg-emerald-950/60 font-bold text-emerald-200 border border-emerald-800/50'
-                    : 'text-slate-400 hover:bg-slate-900 hover:text-white'
+                    ? 'bg-zinc-800/90 font-semibold text-white ring-1 ring-white/10 shadow-xs'
+                    : 'text-zinc-400 hover:bg-zinc-900/60 hover:text-zinc-200'
                 }`}
               >
                 <div className="flex items-center gap-2.5">
-                  <UserCheck className="h-4 w-4 text-emerald-400" />
-                  <span>Personal Desk</span>
+                  <UserCheck className={`h-4 w-4 transition-colors ${tab === 'my' ? 'text-emerald-400' : 'text-zinc-500 group-hover:text-zinc-300'}`} />
+                  <span className="tracking-tight">Personal Desk</span>
                 </div>
-                <span className="text-[11px] font-bold text-emerald-400">
-                  {Number(currentUser.annual_leave_quota) - Number(currentUser.leaves_used)} Left
+                <span className="text-[10px] font-mono text-zinc-400">
+                  {myRemainingLeaves}d
                 </span>
               </button>
             )}
@@ -552,8 +656,8 @@ export default function AdminDashboard({
       {/* ================= 2. MAIN WORKSPACE WITH GRIDS & SOFTWARE AESTHETICS ================= */}
       <div className={`flex-1 min-w-0 flex flex-col transition-all duration-300 ${sidebarOpen ? 'md:ml-64' : 'md:ml-0'} ml-0`}>
         {/* Top Breadcrumb & Status Bar */}
-        <header className="sticky top-0 z-20 flex h-13 items-center justify-between border-b border-slate-200/80 bg-white/80 backdrop-blur-xl px-4 sm:px-6">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200/80 bg-white/90 backdrop-blur-xl px-3.5 sm:px-6">
+          <div className="flex items-center gap-2.5 sm:gap-3">
             <button
               onClick={() => {
                 if (typeof window !== 'undefined' && window.innerWidth < 768) {
@@ -572,7 +676,7 @@ export default function AdminDashboard({
               <span className="font-mono text-[11px] text-slate-400 uppercase tracking-wider">portal</span>
               <span className="text-slate-300">/</span>
               <span className="font-semibold text-slate-900 capitalize tracking-tight">
-                {tab.replace('_', ' ')}
+                {tab === 'overview' ? 'Dashboard' : tab.replace('_', ' ')}
               </span>
             </div>
           </div>
@@ -605,11 +709,20 @@ export default function AdminDashboard({
         </header> 
 
         {/* Content View */}
-        <main className="p-3.5 sm:p-8 space-y-4 sm:space-y-6">
-          {msg && (
-            <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-900 shadow-2xs">
+        <main className="p-3.5 pb-24 sm:p-8 sm:pb-8 space-y-4 sm:space-y-6">
+        {msg && (
+            <div
+              className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-bold shadow-2xs ${
+                msgIsError
+                  ? 'border-rose-200 bg-rose-50 text-rose-900'
+                  : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              }`}
+            >
               <span>{msg}</span>
-              <button onClick={() => setMsg('')} className="text-emerald-700 hover:text-emerald-900">
+              <button
+                onClick={() => { setMsg(''); setMsgIsError(false); }}
+                className={msgIsError ? 'text-rose-700 hover:text-rose-900' : 'text-emerald-700 hover:text-emerald-900'}
+              >
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -617,7 +730,7 @@ export default function AdminDashboard({
 
           {/* Guarantor Permission Banner if needed */}
           {guarantorRequests.length > 0 && (
-            <div className="rounded-xl border border-amber-300 bg-amber-50/80 p-4 shadow-2xs">
+            <div className="rounded-xl border border-amber-300 bg-amber-50/80 p-3.5 sm:p-4 shadow-2xs">
               <div className="flex items-center gap-2 text-xs font-bold text-amber-900 uppercase tracking-wide">
                 <ShieldCheck className="h-4 w-4 text-amber-600" />
                 Guarantor Consent Action Pending
@@ -626,24 +739,27 @@ export default function AdminDashboard({
                 {guarantorRequests.map((gr) => {
                   const adv = Array.isArray(gr.advance) ? gr.advance[0] : gr.advance;
                   const app = Array.isArray(adv?.applicant) ? adv.applicant[0] : adv?.applicant;
+                  const isBusy = busyId === gr.advance_id;
                   return (
                     <div
                       key={gr.id}
-                      className="flex items-center justify-between rounded-lg border border-amber-200 bg-white p-3 text-xs"
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-lg border border-amber-200 bg-white p-3 text-xs"
                     >
-                      <span className="text-slate-800">
+                      <span className="text-slate-800 leading-relaxed">
                         <strong>{app?.full_name}</strong> requested ₹<strong>{Number(adv?.amount).toLocaleString('en-IN')}</strong> advance and nominated you as Guarantor.
                       </span>
-                      <div className="flex items-center gap-2">
+                      <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
                         <button
-                          onClick={() => respondGuarantorAction(gr.advance_id, currentUser.id, true)}
-                          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700"
+                          disabled={isBusy}
+                          onClick={() => runRowAction(gr.advance_id, () => respondGuarantorAction(gr.advance_id, currentUser.id, true), 'Guarantor consent accepted.')}
+                          className="rounded-lg bg-emerald-600 px-3 py-2 sm:py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700 disabled:opacity-50"
                         >
-                          Accept
+                          {isBusy ? 'Saving...' : 'Accept'}
                         </button>
                         <button
-                          onClick={() => respondGuarantorAction(gr.advance_id, currentUser.id, false)}
-                          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                          disabled={isBusy}
+                          onClick={() => runRowAction(gr.advance_id, () => respondGuarantorAction(gr.advance_id, currentUser.id, false), 'Guarantor consent declined.')}
+                          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 sm:py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
                         >
                           Decline
                         </button>
@@ -654,6 +770,511 @@ export default function AdminDashboard({
               </div>
             </div>
           )}
+
+          {/* ================= FULL-PAGE DASHBOARD OVERVIEW (LINEAR / STRIPE PRECISION) ================= */}
+          {tab === 'overview' && (() => {
+            const readableDate = new Intl.DateTimeFormat('en-IN', {
+              timeZone: 'Asia/Kolkata',
+              weekday: 'short',
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+            }).format(new Date());
+
+            const kpis =
+              currentUser.role === 'boss'
+                ? [
+                    {
+                      label: 'Needs Sign-Off',
+                      value: String(bossMyActionCount),
+                      sub: `${pendingLeavesCount} Leave · ${bossPendingAdvances.length} Adv · ${pendingMdoStoreCount} Store`,
+                      dot: bossMyActionCount > 0 ? 'bg-amber-500' : 'bg-emerald-500',
+                      onClick: () => setTab(pendingLeavesCount > 0 ? 'leaves' : bossPendingAdvances.length > 0 ? 'advances' : 'store'),
+                    },
+                    {
+                      label: 'Workforce Present',
+                      value: `${Math.max(0, staffDirectory.length - onLeaveTodayCount)}/${staffDirectory.length}`,
+                      sub: `${onLeaveTodayCount} on approved leave today`,
+                      dot: onLeaveTodayCount > 0 ? 'bg-sky-500' : 'bg-emerald-500',
+                      onClick: () => setTab('leaves'),
+                    },
+                    {
+                      label: 'Advance Exposure',
+                      value: `₹${totalExposureAmount.toLocaleString('en-IN')}`,
+                      sub: `${bossPendingAdvances.length} awaiting boss · ${accountsPayableAdvances.length} at accounts`,
+                      dot: totalExposureAmount > 0 ? 'bg-slate-900' : 'bg-slate-300',
+                      onClick: () => setTab('advances'),
+                    },
+                    {
+                      label: 'Guarantor Locks',
+                      value: String(lockedStaffCount),
+                      sub: `${Math.max(0, staffDirectory.length - lockedStaffCount)} available to guarantee`,
+                      dot: lockedStaffCount > 0 ? 'bg-amber-500' : 'bg-slate-300',
+                      onClick: () => setTab('staff'),
+                    },
+                  ]
+                : currentUser.role === 'hr_mdo'
+                ? [
+                    {
+                      label: 'Leave Queue',
+                      value: String(pendingLeavesCount),
+                      sub: pendingLeavesCount > 0 ? 'Awaiting HR/MDO decision' : 'All requests cleared',
+                      dot: pendingLeavesCount > 0 ? 'bg-amber-500' : 'bg-emerald-500',
+                      onClick: () => setTab('leaves'),
+                    },
+                    {
+                      label: 'Workforce Present',
+                      value: `${Math.max(0, staffDirectory.length - onLeaveTodayCount)}/${staffDirectory.length}`,
+                      sub: `${onLeaveTodayCount} absent today`,
+                      dot: onLeaveTodayCount > 0 ? 'bg-sky-500' : 'bg-emerald-500',
+                      onClick: () => setTab('leaves'),
+                    },
+                    {
+                      label: 'Store Indents',
+                      value: String(pendingMdoStoreCount),
+                      sub: `${readyToIssueStoreCount} dispatched to store`,
+                      dot: pendingMdoStoreCount > 0 ? 'bg-amber-500' : 'bg-slate-300',
+                      onClick: () => setTab('store'),
+                    },
+                    {
+                      label: 'Guarantor Locks',
+                      value: String(lockedStaffCount),
+                      sub: `of ${staffDirectory.length} active employees`,
+                      dot: lockedStaffCount > 0 ? 'bg-amber-500' : 'bg-slate-300',
+                      onClick: () => setTab('staff'),
+                    },
+                  ]
+                : currentUser.role === 'accounts'
+                ? [
+                    {
+                      label: 'Payable Now',
+                      value: `₹${accountsPayableAmount.toLocaleString('en-IN')}`,
+                      sub: `${accountsPayableAdvances.length} sanctioned requests`,
+                      dot: accountsPayableAmount > 0 ? 'bg-amber-500' : 'bg-emerald-500',
+                      onClick: () => setTab('advances'),
+                    },
+                    {
+                      label: 'Settled Payouts',
+                      value: `₹${settledAdvancesAmount.toLocaleString('en-IN')}`,
+                      sub: `${settledAdvances.length} transactions completed`,
+                      dot: 'bg-emerald-500',
+                      onClick: () => setTab('advances'),
+                    },
+                    {
+                      label: 'Awaiting Boss',
+                      value: String(bossPendingAdvances.length),
+                      sub: `₹${bossPendingAmount.toLocaleString('en-IN')} in approval`,
+                      dot: bossPendingAdvances.length > 0 ? 'bg-slate-400' : 'bg-slate-300',
+                      onClick: () => setTab('advances'),
+                    },
+                    {
+                      label: 'Personal Leave',
+                      value: `${myRemainingLeaves}d`,
+                      sub: guarantorRequests.length > 0 ? `${guarantorRequests.length} guarantor pending` : 'Balance remaining',
+                      dot: guarantorRequests.length > 0 ? 'bg-amber-500' : 'bg-slate-300',
+                      onClick: () => setTab('my'),
+                    },
+                  ]
+                : [
+                    {
+                      label: 'Ready To Issue',
+                      value: String(readyToIssueStoreCount),
+                      sub: 'Approved by MDO',
+                      dot: readyToIssueStoreCount > 0 ? 'bg-amber-500' : 'bg-emerald-500',
+                      onClick: () => setTab('store'),
+                    },
+                    {
+                      label: 'Incoming MDO',
+                      value: String(pendingMdoStoreCount),
+                      sub: 'Pending approval',
+                      dot: pendingMdoStoreCount > 0 ? 'bg-slate-400' : 'bg-slate-300',
+                      onClick: () => setTab('store'),
+                    },
+                    {
+                      label: 'Issued Total',
+                      value: String(issuedStoreCount),
+                      sub: 'Completed handovers',
+                      dot: 'bg-emerald-500',
+                      onClick: () => setTab('store'),
+                    },
+                    {
+                      label: 'Personal Leave',
+                      value: `${myRemainingLeaves}d`,
+                      sub: guarantorRequests.length > 0 ? `${guarantorRequests.length} guarantor pending` : 'Balance remaining',
+                      dot: guarantorRequests.length > 0 ? 'bg-amber-500' : 'bg-slate-300',
+                      onClick: () => setTab('my'),
+                    },
+                  ];
+
+            const queueLeaves = canSeeLeaves ? allLeaves.filter((l) => l.status === 'pending' && l.user_id !== currentUser.id) : [];
+            const queueAdvances = canSeeAdvances
+              ? isAccounts
+                ? accountsPayableAdvances
+                : [...bossPendingAdvances, ...accountsPayableAdvances]
+              : [];
+            const queueStore = canSeeStore
+              ? isStore
+                ? allStore.filter((s) => s.status === 'approved_to_store')
+                : allStore.filter((s) => s.status === 'pending_mdo' || (currentUser.role === 'boss' && s.status === 'approved_to_store'))
+              : [];
+
+              const totalQueue = queueLeaves.length + queueAdvances.length + queueStore.length;
+              const presentPct = staffDirectory.length > 0
+              ? ((staffDirectory.length - onLeaveTodayCount) / staffDirectory.length) * 100
+              : 100;
+
+            const upcomingApprovedLeaves = allLeaves
+              .filter((l) => l.status === 'approved' && l.start_date > todayIST)
+              .sort((a, b) => a.start_date.localeCompare(b.start_date))
+              .slice(0, 3);
+
+            const showLeaves = queueFilter === 'all' || queueFilter === 'leave';
+            const showAdvances = queueFilter === 'all' || queueFilter === 'advance';
+            const showStore = queueFilter === 'all' || queueFilter === 'store';
+            const visibleQueueCount =
+              (showLeaves ? queueLeaves.length : 0) +
+              (showAdvances ? queueAdvances.length : 0) +
+              (showStore ? queueStore.length : 0);
+
+            return (
+              <div className="space-y-5">
+                {/* Clean Light Header (Zero Duplicate Chips) */}
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                  <div>
+                    <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-slate-950">
+                      Operations Overview
+                    </h1>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {readableDate} · Real-time approvals and workforce availability
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => router.refresh()}
+                    className="self-start sm:self-auto inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
+                  >
+                    <RotateCcw className="h-3 w-3 text-slate-400" />
+                    <span>Refresh</span>
+                  </button>
+                </div>
+
+                {/* Unified 4-Cell Segmented Metric Strip */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 overflow-hidden rounded-xl border border-slate-200/90 bg-white divide-x divide-y lg:divide-y-0 divide-slate-200/80 shadow-2xs">
+                  {kpis.map((kpi) => (
+                    <button
+                      key={kpi.label}
+                      type="button"
+                      onClick={kpi.onClick}
+                      className="group flex flex-col justify-between p-4 sm:p-5 text-left transition hover:bg-slate-50/70"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-medium text-slate-500">{kpi.label}</span>
+                        <span className={`h-1.5 w-1.5 rounded-full ${kpi.dot}`} />
+                      </div>
+                      <div className="mt-2.5 flex items-baseline justify-between gap-2">
+                        <span className="text-2xl font-semibold tracking-tight text-slate-950 tabular-nums">
+                          {kpi.value}
+                        </span>
+                        <ArrowUpRight className="h-3.5 w-3.5 text-slate-300 opacity-0 transition group-hover:opacity-100 group-hover:text-slate-600" />
+                      </div>
+                      <span className="mt-1 text-[11px] text-slate-500 truncate">{kpi.sub}</span>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Equal-Height 2-Column Workspace */}
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-stretch">
+                  {/* Action Queue */}
+                  <section className={`${canSeeStaff ? 'lg:col-span-8' : 'lg:col-span-12'} flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs`}>
+                    <div>
+                      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <h2 className="text-xs font-semibold text-slate-900">Action Queue</h2>
+                          <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600 tabular-nums">
+                            {totalQueue}
+                          </span>
+                        </div>
+
+                        {/* Integrated Filter Tabs */}
+                        <div className="flex items-center gap-1 rounded-lg border border-slate-200/80 bg-slate-50 p-0.5 text-[11px] font-medium">
+                          <button
+                            onClick={() => setQueueFilter('all')}
+                            className={`rounded-md px-2 py-1 transition ${
+                              queueFilter === 'all' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-500 hover:text-slate-800'
+                            }`}
+                          >
+                            All ({totalQueue})
+                          </button>
+                          {canSeeLeaves && (
+                            <button
+                              onClick={() => setQueueFilter('leave')}
+                              className={`rounded-md px-2 py-1 transition ${
+                                queueFilter === 'leave' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-500 hover:text-slate-800'
+                              }`}
+                            >
+                              Leaves ({queueLeaves.length})
+                            </button>
+                          )}
+                          {canSeeAdvances && (
+                            <button
+                              onClick={() => setQueueFilter('advance')}
+                              className={`rounded-md px-2 py-1 transition ${
+                                queueFilter === 'advance' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-500 hover:text-slate-800'
+                              }`}
+                            >
+                              Advances ({queueAdvances.length})
+                            </button>
+                          )}
+                          {canSeeStore && (
+                            <button
+                              onClick={() => setQueueFilter('store')}
+                              className={`rounded-md px-2 py-1 transition ${
+                                queueFilter === 'store' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-500 hover:text-slate-800'
+                              }`}
+                            >
+                              Store ({queueStore.length})
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="divide-y divide-slate-100">
+                        {showLeaves && queueLeaves.slice(0, 6).map((l) => (
+                          <div key={`ql-${l.id}`} className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/60 transition">
+                            <div className="flex items-start gap-3 min-w-0">
+                              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-700">
+                                {getInitials(l.applicant?.full_name)}
+                              </div>
+                              <div className="min-w-0 space-y-0.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-xs font-semibold text-slate-900 truncate">{l.applicant?.full_name}</span>
+                                  <span className="font-mono text-[10px] text-slate-400">{l.applicant?.emp_code}</span>
+                                  {l.applicant?.department && (
+                                    <span className="text-[11px] text-slate-400">· {l.applicant.department}</span>
+                                  )}
+                                </div>
+                                <p className="text-[11px] text-slate-500 truncate">
+                                  <span className="font-mono font-medium text-slate-700">
+                                    {l.start_date}{l.end_date && l.end_date !== l.start_date ? ` → ${l.end_date}` : ''}
+                                  </span>
+                                  <span className="mx-1.5 text-slate-300">·</span>
+                                  <span className="capitalize">{l.type.replace('_', ' ')} ({l.days_count || 1}d)</span>
+                                  {l.reason ? ` — ${l.reason}` : ''}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0 pl-11 sm:pl-0">
+                              <button
+                                onClick={() => {
+                                  setActiveAction({ id: l.id, type: 'remark', applicantName: l.applicant?.full_name });
+                                  setActionInput('');
+                                }}
+                                title="Send Note"
+                                className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition"
+                              >
+                                <MessageSquareText className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setActiveAction({ id: l.id, type: 'reject', applicantName: l.applicant?.full_name });
+                                  setActionInput('');
+                                }}
+                                className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 transition"
+                              >
+                                Reject
+                              </button>
+                              <button
+                                disabled={busyId === l.id}
+                                onClick={() => runRowAction(l.id, () => reviewLeaveAction(l.id, currentUser.id, 'approved'), `Leave approved for ${l.applicant?.full_name}.`)}
+                                className="rounded-md bg-slate-900 px-3 py-1 text-[11px] font-medium text-white hover:bg-slate-800 disabled:opacity-50 transition"
+                              >
+                                {busyId === l.id ? 'Saving...' : 'Approve'}
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+
+                        {showAdvances && queueAdvances.slice(0, 4).map((a) => (
+                          <div key={`qa-${a.id}`} className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/60 transition">
+                            <div className="flex items-start gap-3 min-w-0">
+                              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700">
+                                ₹
+                              </div>
+                              <div className="min-w-0 space-y-0.5">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-xs font-semibold text-slate-900 truncate">{a.applicant?.full_name}</span>
+                                  <span className="font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                                    ₹{Number(a.amount).toLocaleString('en-IN')}
+                                  </span>
+                                </div>
+                                <p className="text-[11px] text-slate-500 truncate">{a.reason || 'Salary Advance'}</p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0 pl-11 sm:pl-0">
+                              {statusBadge(a.status)}
+                              <button
+                                onClick={() => setTab('advances')}
+                                className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition"
+                              >
+                                Open
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+
+                        {showStore && queueStore.slice(0, 4).map((s) => (
+                          <div key={`qs-${s.id}`} className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/60 transition">
+                            <div className="flex items-start gap-3 min-w-0">
+                              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600">
+                                <Package className="h-3.5 w-3.5" />
+                              </div>
+                              <div className="min-w-0 space-y-0.5">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-xs font-semibold text-slate-900 truncate">{s.title}</span>
+                                  <span className="text-[10px] text-slate-400 uppercase">{s.category.replace('_', ' ')}</span>
+                                </div>
+                                <p className="text-[11px] text-slate-500 truncate">
+                                  {s.applicant?.full_name} ({s.applicant?.emp_code})
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0 pl-11 sm:pl-0">
+                              {statusBadge(s.status)}
+                              <button
+                                onClick={() => setTab('store')}
+                                className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition"
+                              >
+                                Open
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+
+                        {visibleQueueCount === 0 && (
+                          <div className="px-4 py-12 text-center">
+                            <p className="text-xs font-medium text-slate-700">No pending actions</p>
+                            <p className="mt-0.5 text-[11px] text-slate-400">
+                              {queueFilter === 'all' ? 'All requests in your queue have been processed.' : `No pending ${queueFilter} items right now.`}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Clean Footer Link */}
+                    <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/40 px-4 py-2.5 text-[11px] text-slate-500">
+                      <span>Showing latest items requiring action</span>
+                      <button
+                        onClick={() => setTab(queueFilter === 'advance' && canSeeAdvances ? 'advances' : queueFilter === 'store' && canSeeStore ? 'store' : canSeeLeaves ? 'leaves' : canSeeAdvances ? 'advances' : 'store')}
+                        className="font-medium text-slate-700 hover:text-slate-950 transition"
+                      >
+                        Open full list →
+                      </button>
+                    </div>
+                  </section>
+
+                  {/* Attendance Today & Upcoming Leaves */}
+                  {canSeeStaff && (
+                    <section className="lg:col-span-4 flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs">
+                      <div>
+                        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                          <h2 className="text-xs font-semibold text-slate-900">Attendance Today</h2>
+                          <span className="font-mono text-[11px] font-semibold text-slate-700 tabular-nums">
+                            {presentPct.toFixed(1)}% active
+                          </span>
+                        </div>
+
+                        <div className="p-4 space-y-4">
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                            <div
+                              className="h-full rounded-full bg-emerald-500 transition-all"
+                              style={{ width: `${presentPct}%` }}
+                            />
+                          </div>
+
+                          <div className="divide-y divide-slate-100 border-y border-slate-100 text-xs">
+                            <div className="flex items-center justify-between py-2">
+                              <span className="flex items-center gap-2 text-slate-600">
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                Present on duty
+                              </span>
+                              <span className="font-mono font-semibold text-slate-900 tabular-nums">
+                                {Math.max(0, staffDirectory.length - onLeaveTodayCount)}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between py-2">
+                              <span className="flex items-center gap-2 text-slate-600">
+                                <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
+                                On approved leave
+                              </span>
+                              <span className="font-mono font-semibold text-slate-900 tabular-nums">
+                                {onLeaveTodayCount}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Absent Today */}
+                          <div className="space-y-1.5">
+                            <div className="text-[11px] font-medium text-slate-400">
+                              Absent Today
+                            </div>
+                            {onLeaveTodayList.length > 0 ? (
+                              onLeaveTodayList.slice(0, 4).map((l) => (
+                                <div key={`abs-${l.id}`} className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2 text-xs">
+                                  <div className="min-w-0">
+                                    <p className="font-medium text-slate-900 truncate">{l.applicant?.full_name}</p>
+                                    <p className="text-[11px] text-slate-500 truncate">
+                                      {l.applicant?.department} · {l.type.replace('_', ' ')}
+                                    </p>
+                                  </div>
+                                  <span className="shrink-0 font-mono text-[10px] text-slate-500">
+                                    {l.end_date && l.end_date !== l.start_date ? `→ ${l.end_date}` : 'Today'}
+                                  </span>
+                                </div>
+                              ))
+                            ) : (
+                              <p className="text-[11px] text-slate-500 py-1">All employees present today.</p>
+                            )}
+                          </div>
+
+                          {/* Upcoming Approved Leaves */}
+                          {upcomingApprovedLeaves.length > 0 && (
+                            <div className="space-y-1.5 pt-1">
+                              <div className="text-[11px] font-medium text-slate-400">
+                                Upcoming Leaves
+                              </div>
+                              {upcomingApprovedLeaves.map((l) => (
+                                <div key={`up-${l.id}`} className="flex items-center justify-between rounded-lg bg-slate-50/70 px-3 py-1.5 text-[11px]">
+                                  <span className="font-medium text-slate-700 truncate">{l.applicant?.full_name}</span>
+                                  <span className="shrink-0 font-mono text-[10px] text-slate-500">
+                                    {l.start_date} ({l.days_count || 1}d)
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/40 px-4 py-2.5 text-[11px] text-slate-500">
+                        <span>{staffDirectory.length} total active staff</span>
+                        <button
+                          onClick={() => setTab('staff')}
+                          className="font-medium text-slate-700 hover:text-slate-950 transition"
+                        >
+                          Staff directory →
+                        </button>
+                      </div>
+                    </section>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* ================= TAB: LEAVES DATA GRID ================= */}
           {tab === 'leaves' && canSeeLeaves && (
@@ -712,8 +1333,153 @@ export default function AdminDashboard({
                 </div>
               </div>
 
-              {/* Real Data Table Grid */}
-              <div className="overflow-x-auto">
+              {/* Mobile View: High-Performance Card Feed */}
+              <div className="block sm:hidden divide-y divide-slate-100 bg-white">
+                {filteredLeaves.map((l) => {
+                  const totalQuota = Number(l.applicant?.annual_leave_quota || 18);
+                  const used = Number(l.applicant?.leaves_used || 0);
+                  const remaining = Math.max(0, totalQuota - used);
+                  const isDateRange = l.end_date && l.end_date !== l.start_date;
+
+                  return (
+                    <div key={l.id} className="p-4 space-y-3">
+                      {/* Top Row: User + Status */}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-900 font-bold text-xs text-white">
+                            {getInitials(l.applicant?.full_name)}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-bold text-slate-900 truncate text-xs">{l.applicant?.full_name}</p>
+                            <p className="font-mono text-[10px] text-slate-500 truncate">
+                              {l.applicant?.emp_code} • {l.applicant?.department}
+                            </p>
+                          </div>
+                        </div>
+                        {statusBadge(l.status)}
+                      </div>
+
+                      {/* Middle Details Pill Row */}
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
+                          <Calendar className="h-3 w-3 text-slate-500" />
+                          {isDateRange ? `${l.start_date} → ${l.end_date}` : l.start_date}
+                        </span>
+                        <span className="rounded bg-blue-50 px-2 py-0.5 font-semibold text-blue-700 capitalize border border-blue-200/60">
+                          {l.type.replace('_', ' ')} ({l.days_count || 1}d)
+                        </span>
+                        {l.type === 'short_leave' && l.start_time && (
+                          <span className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2 py-0.5 font-mono text-[10px] font-bold text-indigo-700 border border-indigo-200/60">
+                            <Clock className="h-3 w-3" />
+                            {l.start_time}–{l.end_time}
+                          </span>
+                        )}
+                        <span className="rounded bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
+                          {remaining}d left
+                        </span>
+                      </div>
+
+                      {/* Reason & Office Remark */}
+                      {l.reason && (
+                        <p className="text-xs italic text-slate-700 bg-slate-50 rounded-lg p-2 border border-slate-100">
+                          “{l.reason}”
+                        </p>
+                      )}
+                      {l.remarks && (
+                        <p className="text-[11px] font-medium text-amber-900 bg-amber-50/70 rounded-lg px-2.5 py-1.5 border border-amber-200/70">
+                          💬 Note: {l.remarks}
+                        </p>
+                      )}
+
+                      {l.attachment_url && (
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              try {
+                                const raw = l.attachment_url;
+                                if (!raw) return;
+                                if (raw.startsWith('data:')) {
+                                  const parts = raw.split(',');
+                                  const mime = parts[0].match(/:(.*?);/)?.[1] || 'application/pdf';
+                                  const bstr = atob(parts[1].replace(/\s/g, ''));
+                                  let n = bstr.length;
+                                  const u8arr = new Uint8Array(n);
+                                  while (n--) u8arr[n] = bstr.charCodeAt(n);
+                                  const blobUrl = URL.createObjectURL(new Blob([u8arr], { type: mime }));
+                                  window.open(blobUrl, '_blank');
+                                  setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+                                  return;
+                                }
+                                window.open(raw, '_blank', 'noopener,noreferrer');
+                              } catch { alert('Unable to open attachment.'); }
+                            }}
+                            className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 border border-indigo-200"
+                          >
+                            📎 View Card/Slip
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Action Bar for Mobile */}
+                      {l.status === 'pending' && l.user_id !== currentUser.id ? (
+                        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
+                          <button
+                            disabled={busyId === l.id}
+                            onClick={() => {
+                              setActiveAction({ id: l.id, type: 'remark', applicantName: l.applicant?.full_name });
+                              setActionInput('');
+                            }}
+                            className="flex min-h-[40px] items-center justify-center gap-1 rounded-lg border border-slate-200 py-2 text-xs font-semibold text-slate-700 bg-slate-50 active:scale-95 disabled:opacity-50"
+                          >
+                            <MessageSquareText className="h-3.5 w-3.5 text-amber-600" />
+                            Note
+                          </button>
+                          <button
+                            disabled={busyId === l.id}
+                            onClick={() => {
+                              setActiveAction({ id: l.id, type: 'reject', applicantName: l.applicant?.full_name });
+                              setActionInput('');
+                            }}
+                            className="flex min-h-[40px] items-center justify-center gap-1 rounded-lg border border-rose-200 bg-rose-50/50 py-2 text-xs font-semibold text-rose-700 active:scale-95 disabled:opacity-50"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                            Reject
+                          </button>
+                          <button
+                            disabled={busyId === l.id}
+                            onClick={() => runRowAction(l.id, () => reviewLeaveAction(l.id, currentUser.id, 'approved'), `Leave approved for ${l.applicant?.full_name}.`)}
+                            className="flex min-h-[40px] items-center justify-center gap-1 rounded-lg bg-emerald-600 py-2 text-xs font-bold text-white shadow-2xs active:scale-95 disabled:opacity-50"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                            {busyId === l.id ? 'Saving...' : 'Approve'}
+                          </button>
+                        </div>
+                      ) : l.status === 'approved' && (currentUser.role === 'boss' || currentUser.role === 'hr_mdo') ? (
+                        <div className="pt-2 border-t border-slate-100">
+                          <button
+                            onClick={() => setActiveAction({ id: l.id, type: 'revoke', applicantName: l.applicant?.full_name })}
+                            className="flex w-full min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/70 py-1.5 text-xs font-semibold text-rose-700 active:scale-95"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                            Revoke Approval (Restore Quota)
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+
+                {filteredLeaves.length === 0 && (
+                  <div className="p-10 text-center">
+                    <Calendar className="mx-auto h-7 w-7 text-slate-300" />
+                    <p className="mt-2 text-xs font-semibold text-slate-600">No leave requests found</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Desktop View: Real Data Table Grid */}
+              <div className="hidden sm:block overflow-x-auto">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600">
                     <tr>
@@ -876,11 +1642,12 @@ export default function AdminDashboard({
                                 </button>
 
                                 <button
-                                  onClick={() => reviewLeaveAction(l.id, currentUser.id, 'approved')}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700 transition active:scale-95"
+                                  disabled={busyId === l.id}
+                                  onClick={() => runRowAction(l.id, () => reviewLeaveAction(l.id, currentUser.id, 'approved'), `Leave approved for ${l.applicant?.full_name}.`)}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700 transition active:scale-95 disabled:opacity-50"
                                 >
                                   <Check className="h-3.5 w-3.5" />
-                                  <span>Approve</span>
+                                  <span>{busyId === l.id ? 'Saving...' : 'Approve'}</span>
                                 </button>
                               </div>
                             ) : l.status === 'approved' && (currentUser.role === 'boss' || currentUser.role === 'hr_mdo') ? (
@@ -918,76 +1685,124 @@ export default function AdminDashboard({
           {/* ================= TAB: ADVANCES ================= */}
           {tab === 'advances' && canSeeAdvances && (
             <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-              <div className="border-b border-slate-200 bg-slate-50/50 p-4">
-              <h2 className="text-sm font-bold text-slate-900">Salary Advances</h2>
-              <p className="text-xs text-slate-500">Manage staff advances and payout approvals</p>
+              <div className="flex flex-col gap-3 border-b border-slate-200/80 bg-slate-50/70 p-3.5 sm:px-5 sm:py-3.5 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-xs font-bold tracking-tight text-slate-900 uppercase">Salary Advances</h2>
+                    <span className="rounded-full bg-slate-200/80 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-600">
+                      {filteredAdvances.length}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-0.5">Guarantor consent, Boss sanction & Accounts payout</p>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+                  <div className="relative w-full sm:w-52">
+                    <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                    <input
+                      type="text"
+                      placeholder="Search name, code, reason..."
+                      value={advanceSearch}
+                      onChange={(e) => setAdvanceSearch(e.target.value)}
+                      className="h-8 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 text-xs text-slate-900 outline-none focus:border-slate-400"
+                    />
+                  </div>
+                  <div className="grid grid-cols-3 sm:flex items-center rounded-lg border border-slate-200 bg-white p-1 text-[11px] font-semibold text-slate-600">
+                    {(['all', 'action', 'done'] as const).map((f) => (
+                      <button
+                        key={f}
+                        onClick={() => setAdvanceFilter(f)}
+                        className={`rounded-md py-1.5 sm:px-2.5 sm:py-1 text-center text-xs capitalize transition ${
+                          advanceFilter === f ? 'bg-slate-900 font-bold text-white' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {f === 'action' ? 'Active' : f}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
 
               <div className="divide-y divide-slate-100">
-                {visibleAdvances.map((a) => (
-                  <div key={a.id} className="p-4 flex items-center justify-between gap-4 hover:bg-slate-50/70">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-slate-900">{a.applicant?.full_name}</span>
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
-                          {a.applicant?.emp_code}
-                        </span>
-                        <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-800">
-                          ₹{Number(a.amount).toLocaleString('en-IN')}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-500">Reason: {a.reason || 'None'}</p>
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        {(a.guarantors || []).map((g: any, i: number) => (
-                          <span
-                            key={i}
-                            className={`rounded px-1.5 py-0.5 text-[10px] font-semibold border ${
-                              g.consent_status === 'accepted'
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                : g.consent_status === 'declined'
-                                ? 'bg-rose-50 text-rose-700 border-rose-200'
-                                : 'bg-slate-100 text-slate-600 border-slate-200'
-                            }`}
-                          >
-                            {g.guarantor?.full_name || 'Staff'}: {g.consent_status}
+                {filteredAdvances.map((a) => {
+                  const emiMatch = typeof a.reason === 'string' ? a.reason.match(/^\[EMI:\s*([^\]]+)\]\s*(.*)$/i) : null;
+                  const emiLabel = emiMatch?.[1];
+                  const cleanReason = emiMatch ? emiMatch[2] : a.reason;
+                  const isBusy = busyId === a.id;
+
+                  return (
+                    <div key={a.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 hover:bg-slate-50/70 transition">
+                      <div className="space-y-1.5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-slate-900 text-xs sm:text-sm">{a.applicant?.full_name}</span>
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
+                            {a.applicant?.emp_code}
                           </span>
-                        ))}
+                          <span className="rounded-md bg-emerald-50 px-2.5 py-0.5 text-xs font-mono font-bold text-emerald-800 border border-emerald-200/60">
+                            ₹{Number(a.amount).toLocaleString('en-IN')}
+                          </span>
+                          {emiLabel && (
+                            <span className="rounded bg-indigo-50 px-2 py-0.5 font-mono text-[10px] font-bold text-indigo-700 border border-indigo-200/60">
+                              EMI: {emiLabel}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-600 leading-snug">Reason: {cleanReason || 'None'}</p>
+                        <div className="flex flex-wrap gap-1.5 pt-0.5">
+                          {(a.guarantors || []).map((g: any, i: number) => (
+                            <span
+                              key={i}
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold border ${
+                                g.consent_status === 'accepted'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : g.consent_status === 'declined'
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                  : 'bg-slate-100 text-slate-600 border-slate-200'
+                              }`}
+                            >
+                              {g.guarantor?.full_name || 'Staff'}: {g.consent_status}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 border-t sm:border-t-0 pt-2.5 sm:pt-0 shrink-0">
+                        {statusBadge(a.status)}
+                        {a.status === 'pending_boss' && (currentUser.role === 'boss' || currentUser.role === 'hr_mdo') && (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              disabled={isBusy}
+                              onClick={() => runRowAction(a.id, () => bossReviewAdvanceAction(a.id, currentUser.id, true), `Advance approved for ${a.applicant?.full_name}.`)}
+                              className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700 disabled:opacity-50"
+                              title={currentUser.role === 'boss' ? 'Sanction Payout (Channi Sir Authority)' : 'Emergency HR Acknowledge/Pass'}
+                            >
+                              {isBusy ? 'Saving...' : currentUser.role === 'boss' ? 'Sign & Approve' : 'HR Pass'}
+                            </button>
+                            <button
+                              disabled={isBusy}
+                              onClick={() => runRowAction(a.id, () => bossReviewAdvanceAction(a.id, currentUser.id, false), `Advance rejected for ${a.applicant?.full_name}.`)}
+                              className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        )}
+                        {a.status === 'approved_for_accounts' && (currentUser.role === 'accounts' || currentUser.role === 'boss') && (
+                          <button
+                            disabled={isBusy}
+                            onClick={() => runRowAction(a.id, () => accountsSettleAdvanceAction(a.id, currentUser.id), `Advance settled & guarantors unlocked.`)}
+                            className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-blue-700 disabled:opacity-50"
+                          >
+                            {isBusy ? 'Settling...' : 'Mark Paid & Settle'}
+                          </button>
+                        )}
                       </div>
                     </div>
+                  );
+                })}
 
-                    <div className="flex items-center gap-2">
-                    {statusBadge(a.status)}
-                      {a.status === 'pending_boss' && (currentUser.role === 'boss' || currentUser.role === 'hr_mdo') && (
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            onClick={() => bossReviewAdvanceAction(a.id, currentUser.id, true)}
-                            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700"
-                            title={currentUser.role === 'boss' ? 'Sanction Payout (Channi Sir Authority)' : 'Emergency HR Acknowledge/Pass'}
-                          >
-                            {currentUser.role === 'boss' ? 'Sign & Approve' : 'HR Emergency Pass'}
-                          </button>
-                          <button
-                            onClick={() => bossReviewAdvanceAction(a.id, currentUser.id, false)}
-                            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
-                          >
-                            Reject
-                          </button>
-                        </div>
-                      )}
-                      {a.status === 'approved_for_accounts' && (currentUser.role === 'accounts' || currentUser.role === 'boss') && (
-                        <button
-                          onClick={() => accountsSettleAdvanceAction(a.id, currentUser.id)}
-                          className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-blue-700"
-                        >
-                          Mark Paid & Settle
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-
-                {visibleAdvances.length === 0 && (
-                  <div className="p-12 text-center text-xs text-slate-400">No active advances in pipeline.</div>
+                {filteredAdvances.length === 0 && (
+                  <div className="p-12 text-center text-xs text-slate-400">No advances match your filter.</div>
                 )}
               </div>
             </div>
@@ -996,58 +1811,97 @@ export default function AdminDashboard({
           {/* ================= TAB: STORE ================= */}
           {tab === 'store' && canSeeStore && (
             <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-              <div className="border-b border-slate-200 bg-slate-50/50 p-4">
-              <h2 className="text-sm font-bold text-slate-900">Store & Supplies</h2>
-              <p className="text-xs text-slate-500">Manage uniforms, stationery, and repair requests</p>
+              <div className="flex flex-col gap-3 border-b border-slate-200/80 bg-slate-50/70 p-3.5 sm:px-5 sm:py-3.5 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-xs font-bold tracking-tight text-slate-900 uppercase">Store & Supplies</h2>
+                    <span className="rounded-full bg-slate-200/80 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-600">
+                      {filteredStore.length}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-0.5">Manage uniforms, stationery, and repair requests</p>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+                  <div className="relative w-full sm:w-52">
+                    <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                    <input
+                      type="text"
+                      placeholder="Search item, staff, category..."
+                      value={storeSearch}
+                      onChange={(e) => setStoreSearch(e.target.value)}
+                      className="h-8 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 text-xs text-slate-900 outline-none focus:border-slate-400"
+                    />
+                  </div>
+                  <div className="grid grid-cols-3 sm:flex items-center rounded-lg border border-slate-200 bg-white p-1 text-[11px] font-semibold text-slate-600">
+                    {(['all', 'action', 'done'] as const).map((f) => (
+                      <button
+                        key={f}
+                        onClick={() => setStoreFilter(f)}
+                        className={`rounded-md py-1.5 sm:px-2.5 sm:py-1 text-center text-xs capitalize transition ${
+                          storeFilter === f ? 'bg-slate-900 font-bold text-white' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {f === 'action' ? 'Active' : f}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
 
               <div className="divide-y divide-slate-100">
-                {visibleStore.map((s) => (
-                  <div key={s.id} className="p-4 flex items-center justify-between gap-4 hover:bg-slate-50/70">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-slate-900">{s.title}</span>
-                        <span className="rounded bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-purple-700 uppercase">
-                          {s.category.replace('_', ' ')}
-                        </span>
+                {filteredStore.map((s) => {
+                  const isBusy = busyId === s.id;
+                  return (
+                    <div key={s.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 transition">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-slate-900 text-xs sm:text-sm">{s.title}</span>
+                          <span className="rounded bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-purple-700 uppercase border border-purple-200/60">
+                            {s.category.replace('_', ' ')}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500 leading-snug">
+                          By <strong className="text-slate-700">{s.applicant?.full_name}</strong> ({s.applicant?.emp_code}) {s.description && `• ${s.description}`}
+                        </p>
                       </div>
-                      <p className="text-xs text-slate-500">
-                        By {s.applicant?.full_name} ({s.applicant?.emp_code}) {s.description && `• ${s.description}`}
-                      </p>
-                    </div>
 
-                    <div className="flex items-center gap-2">
-                      {statusBadge(s.status)}
-                      {s.status === 'pending_mdo' && (currentUser.role === 'hr_mdo' || currentUser.role === 'boss') && (
-                        <>
+                      <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 border-t sm:border-t-0 pt-2.5 sm:pt-0 shrink-0">
+                        {statusBadge(s.status)}
+                        {s.status === 'pending_mdo' && (currentUser.role === 'hr_mdo' || currentUser.role === 'boss') && (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              disabled={isBusy}
+                              onClick={() => runRowAction(s.id, () => updateStoreStatusAction(s.id, currentUser.id, 'approved_to_store'), `Dispatched "${s.title}" to Store.`)}
+                              className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 shadow-2xs disabled:opacity-50"
+                            >
+                              {isBusy ? 'Saving...' : 'Approve → Store'}
+                            </button>
+                            <button
+                              disabled={isBusy}
+                              onClick={() => runRowAction(s.id, () => updateStoreStatusAction(s.id, currentUser.id, 'rejected_by_mdo'), `Store request "${s.title}" rejected.`)}
+                              className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        )}
+                        {s.status === 'approved_to_store' && (currentUser.role === 'store' || currentUser.role === 'boss') && (
                           <button
-                            onClick={() => updateStoreStatusAction(s.id, currentUser.id, 'approved_to_store')}
-                            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 shadow-2xs"
+                            disabled={isBusy}
+                            onClick={() => runRowAction(s.id, () => updateStoreStatusAction(s.id, currentUser.id, 'issued_completed'), `Marked "${s.title}" as issued.`)}
+                            className="rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-purple-700 disabled:opacity-50"
                           >
-                            Approve → Store
+                            {isBusy ? 'Saving...' : 'Mark Handed Over'}
                           </button>
-                          <button
-                            onClick={() => updateStoreStatusAction(s.id, currentUser.id, 'rejected_by_mdo')}
-                            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
-                          >
-                            Reject
-                          </button>
-                        </>
-                      )}
-                      {s.status === 'approved_to_store' && (currentUser.role === 'store' || currentUser.role === 'boss') && (
-                        <button
-                          onClick={() => updateStoreStatusAction(s.id, currentUser.id, 'issued_completed')}
-                          className="rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-purple-700"
-                        >
-                          Mark Handed Over
-                        </button>
-                      )}
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
 
-                {visibleStore.length === 0 && (
-                  <div className="p-12 text-center text-xs text-slate-400">No store requirements found.</div>
+                {filteredStore.length === 0 && (
+                  <div className="p-12 text-center text-xs text-slate-400">No store requirements match your filter.</div>
                 )}
               </div>
             </div>
@@ -1073,7 +1927,60 @@ export default function AdminDashboard({
                 </div>
               </div>
 
-              <div className="overflow-x-auto">
+              {/* Mobile Staff Cards */}
+              <div className="block sm:hidden divide-y divide-slate-100 bg-white">
+                {filteredStaff.map((s) => {
+                  const left = Math.max(0, Number(s.annual_leave_quota) - Number(s.leaves_used));
+                  return (
+                    <div key={s.id} className="p-4 space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-bold text-slate-900 text-xs truncate">{s.full_name}</p>
+                          <p className="font-mono text-[10px] text-slate-500">
+                            {s.emp_code} • {s.department}{s.unit_name ? ` • ${s.unit_name}` : ''}
+                          </p>
+                        </div>
+                        {s.isLocked ? (
+                          <span className="shrink-0 rounded bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-200">
+                            🔒 Locked
+                          </span>
+                        ) : (
+                          <span className="shrink-0 rounded bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-700">
+                            {left}/{s.annual_leave_quota}d
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <span className="text-[11px] font-medium text-slate-500">Authority:</span>
+                        {currentUser.role === 'boss' && s.id !== currentUser.id ? (
+                          <select
+                            disabled={busyId === s.id}
+                            value={s.role}
+                            onChange={(e) => {
+                              const newRole = e.target.value as any;
+                              runRowAction(s.id, () => updateEmployeeRoleAction(s.id, currentUser.id, newRole), `Authority updated for ${s.full_name}`);
+                            }}
+                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700"
+                          >
+                            <option value="staff">Staff (Mobile Only)</option>
+                            <option value="hr_mdo">HR / MDO Authority</option>
+                            <option value="accounts">Accounts Authority</option>
+                            <option value="store">Store Authority</option>
+                            <option value="boss">Executive Authority</option>
+                          </select>
+                        ) : (
+                          <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-700">
+                            {s.role === 'hr_mdo' ? 'HR / MDO' : s.role === 'boss' ? 'Management' : s.role}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="hidden sm:block overflow-x-auto">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600">
                     <tr>
@@ -1891,8 +2798,8 @@ export default function AdminDashboard({
 )}
       {/* ================= 3. CLEAN ON-SCREEN DIALOG (POPUP) ================= */}
       {activeAction && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 animate-in fade-in">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-100">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-xs p-0 sm:p-4 animate-in fade-in">
+          <div className="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl border border-slate-100 animate-in slide-in-from-bottom-5 sm:slide-in-from-bottom-0">
             {/* Header */}
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">
@@ -2006,55 +2913,142 @@ export default function AdminDashboard({
 
               {activeAction.type === 'remark' && (
                 <button
-                  disabled={!actionInput.trim()}
+                  disabled={!actionInput.trim() || busyId === activeAction.id}
                   onClick={async () => {
-                    const res = await sendLeaveRemarkAction(activeAction.id, currentUser.id, actionInput);
-                    if (res.success) {
-                      setMsg(`Message sent to ${activeAction.applicantName}.`);
-                      setActiveAction(null);
-                    }
+                    const ok = await runRowAction(
+                      activeAction.id,
+                      () => sendLeaveRemarkAction(activeAction.id, currentUser.id, actionInput),
+                      `Message sent to ${activeAction.applicantName}.`
+                    );
+                    if (ok) setActiveAction(null);
                   }}
                   className="rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-bold text-white shadow-2xs hover:bg-amber-700 disabled:opacity-50"
                 >
-                  Send Note
+                  {busyId === activeAction.id ? 'Sending...' : 'Send Note'}
                 </button>
               )}
 
               {activeAction.type === 'reject' && (
                 <button
-                  disabled={!actionInput.trim()}
+                  disabled={!actionInput.trim() || busyId === activeAction.id}
                   onClick={async () => {
-                    const res = await reviewLeaveAction(activeAction.id, currentUser.id, 'rejected', actionInput);
-                    if (res.success) {
-                      setMsg(`Leave application rejected for ${activeAction.applicantName}.`);
-                      setActiveAction(null);
-                    }
+                    const ok = await runRowAction(
+                      activeAction.id,
+                      () => reviewLeaveAction(activeAction.id, currentUser.id, 'rejected', actionInput),
+                      `Leave application rejected for ${activeAction.applicantName}.`
+                    );
+                    if (ok) setActiveAction(null);
                   }}
                   className="rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-bold text-white shadow-2xs hover:bg-rose-700 disabled:opacity-50"
                 >
-                  Confirm Rejection
+                  {busyId === activeAction.id ? 'Rejecting...' : 'Confirm Rejection'}
                 </button>
               )}
 
               {activeAction.type === 'revoke' && (
                 <button
+                  disabled={busyId === activeAction.id}
                   onClick={async () => {
-                    const res = await revertLeaveApprovalAction(activeAction.id, currentUser.id);
-                    if (res.success) {
-                      setMsg(`Approval revoked and quota restored for ${activeAction.applicantName}.`);
-                      setActiveAction(null);
-                    }
+                    const ok = await runRowAction(
+                      activeAction.id,
+                      () => revertLeaveApprovalAction(activeAction.id, currentUser.id),
+                      `Approval revoked and quota restored for ${activeAction.applicantName}.`
+                    );
+                    if (ok) setActiveAction(null);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-2xs hover:bg-rose-700"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-2xs hover:bg-rose-700 disabled:opacity-50"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  <span>Confirm Revocation</span>
+                  <span>{busyId === activeAction.id ? 'Revoking...' : 'Confirm Revocation'}</span>
                 </button>
               )}
             </div>
           </div>
         </div>
       )}
+      {/* ================= MOBILE THUMB-ZONE BOTTOM NAV ================= */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-slate-200/90 bg-white/95 backdrop-blur-xl px-1 py-1.5 shadow-[0_-4px_20px_rgba(15,23,42,0.06)] md:hidden">
+        <button
+          onClick={() => setTab('overview')}
+          className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition ${
+            tab === 'overview' ? 'text-slate-950 bg-slate-100' : 'text-slate-500'
+          }`}
+        >
+          <LayoutDashboard className="h-4 w-4" />
+          <span>Home</span>
+        </button>
+        {canSeeLeaves && (
+          <button
+            onClick={() => setTab('leaves')}
+            className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition ${
+              tab === 'leaves' ? 'text-emerald-700 bg-emerald-50/80' : 'text-slate-500'
+            }`}
+          >
+            <Calendar className="h-4 w-4" />
+            <span>Leaves</span>
+            {pendingLeavesCount > 0 && (
+              <span className="absolute top-1 right-1/4 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 font-mono text-[9px] font-bold text-white">
+                {pendingLeavesCount}
+              </span>
+            )}
+          </button>
+        )}
+        {canSeeAdvances && (
+          <button
+            onClick={() => setTab('advances')}
+            className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition ${
+              tab === 'advances' ? 'text-blue-700 bg-blue-50/80' : 'text-slate-500'
+            }`}
+          >
+            <IndianRupee className="h-4 w-4" />
+            <span>Advances</span>
+            {actionAdvancesCount > 0 && (
+              <span className="absolute top-1 right-1/4 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 font-mono text-[9px] font-bold text-white">
+                {actionAdvancesCount}
+              </span>
+            )}
+          </button>
+        )}
+        {canSeeStore && (
+          <button
+            onClick={() => setTab('store')}
+            className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition ${
+              tab === 'store' ? 'text-purple-700 bg-purple-50/80' : 'text-slate-500'
+            }`}
+          >
+            <Package className="h-4 w-4" />
+            <span>Store</span>
+            {actionStoreCount > 0 && (
+              <span className="absolute top-1 right-1/4 flex h-4 min-w-4 items-center justify-center rounded-full bg-purple-600 px-1 font-mono text-[9px] font-bold text-white">
+                {actionStoreCount}
+              </span>
+            )}
+          </button>
+        )}
+        {canSeeStaff && (
+          <button
+            onClick={() => setTab('staff')}
+            className={`flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition ${
+              tab === 'staff' ? 'text-slate-900 bg-slate-100' : 'text-slate-500'
+            }`}
+          >
+            <Users className="h-4 w-4" />
+            <span>Staff</span>
+          </button>
+        )}
+        {!isChanniSir && (
+          <button
+            onClick={() => setTab('my')}
+            className={`flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition ${
+              tab === 'my' ? 'text-emerald-700 bg-emerald-50/80' : 'text-slate-500'
+            }`}
+          >
+            <UserCheck className="h-4 w-4" />
+            <span>Desk</span>
+          </button>
+        )}
+      </nav>
+
       {/* ================= 4. LOGOUT CONFIRMATION MODAL ================= */}
       {showLogoutConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 animate-in fade-in">
