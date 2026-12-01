@@ -24,6 +24,7 @@ import {
   ArrowLeft,
   LayoutDashboard,
   ArrowUpRight,
+  History,
 } from 'lucide-react';
 import {
   reviewLeaveAction,
@@ -67,7 +68,7 @@ export default function AdminDashboard({
   myStore: any[];
   guarantorRequests: any[];
 }) {
-  const [tab, setTab] = useState<'overview' | 'leaves' | 'advances' | 'store' | 'staff' | 'my'>('overview');
+  const [tab, setTab] = useState<'overview' | 'leaves' | 'advances' | 'store' | 'history' | 'staff' | 'my'>('overview');
 
   const canSeeLeaves = currentUser.role === 'hr_mdo' || currentUser.role === 'boss';
   const canSeeAdvances = currentUser.role === 'accounts' || currentUser.role === 'boss';
@@ -76,12 +77,16 @@ export default function AdminDashboard({
 
   const [staffSearch, setStaffSearch] = useState('');
   const [leaveSearch, setLeaveSearch] = useState('');
-  const [filterStatus, setFilterStatus] = useState<'all' | 'pending' | 'resolved'>('all');
+  const [filterStatus, setFilterStatus] = useState<'all' | 'pending' | 'resolved'>('pending');
   const [queueFilter, setQueueFilter] = useState<'all' | 'leave' | 'advance' | 'store'>('all');
   const [advanceSearch, setAdvanceSearch] = useState('');
-  const [advanceFilter, setAdvanceFilter] = useState<'all' | 'action' | 'done'>('all');
+  const [advanceFilter, setAdvanceFilter] = useState<'all' | 'action' | 'done'>('action');
   const [storeSearch, setStoreSearch] = useState('');
-  const [storeFilter, setStoreFilter] = useState<'all' | 'action' | 'done'>('all');
+  const [storeFilter, setStoreFilter] = useState<'all' | 'action' | 'done'>('action');
+  const [historyType, setHistoryType] = useState<'leaves' | 'advances' | 'store'>(
+    canSeeLeaves ? 'leaves' : canSeeAdvances ? 'advances' : 'store'
+  );
+  const [historySearch, setHistorySearch] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
   const [msgIsError, setMsgIsError] = useState(false);
@@ -299,6 +304,22 @@ export default function AdminDashboard({
 
   const todayIST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 
+  const formatDate = (d?: string | null) => {
+    if (!d) return '';
+    const [y, m, day] = d.slice(0, 10).split('-');
+    return y && m && day ? `${day}/${m}/${y}` : d;
+  };
+
+  const formatLeaveDuration = (l: any) => {
+    if (l.type === 'full_day') {
+      const d = Number(l.days_count || 1);
+      return `${d} ${d === 1 ? 'Day' : 'Days'}`;
+    }
+    if (l.type === 'half_day') return 'Half Day';
+    if (l.type === 'short_leave') return 'Short Leave';
+    return `${l.type?.replace('_', ' ') || 'Leave'} (${l.days_count || 1}d)`;
+  };
+
   const pendingLeavesCount = allLeaves.filter((l) => l.status === 'pending').length;
   const onLeaveTodayList = allLeaves.filter(
     (l) => l.status === 'approved' && l.start_date <= todayIST && (l.end_date || l.start_date) >= todayIST
@@ -372,12 +393,12 @@ export default function AdminDashboard({
       setLiveToast({
         type: 'leave',
         title: 'NEW LEAVE REQUEST',
-        desc: `${latest?.applicant?.full_name || 'Staff'} (${latest?.applicant?.emp_code || 'EMP'}) scheduled ${latest?.type?.replace('_', ' ')} (${latest?.days_count || 1}d) starting ${latest?.start_date}.`,
+        desc: `${latest?.applicant?.full_name || 'Staff'} (${latest?.applicant?.emp_code || 'EMP'}) scheduled ${latest?.type?.replace('_', ' ')} (${latest?.days_count || 1}d) starting ${formatDate(latest?.start_date)}.`,
         targetTab: 'leaves',
       });
       if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
         const notif = new Notification(`[ACTION REQUIRED] Leave: ${latest?.applicant?.full_name || 'Staff'}`, {
-          body: `📅 Period: ${latest?.start_date} (${latest?.days_count || 1}d) • Dept: ${latest?.applicant?.department || 'Operations'}`,
+          body: `📅 Period: ${formatDate(latest?.start_date)} (${latest?.days_count || 1}d) • Dept: ${latest?.applicant?.department || 'Operations'}`,
           tag: 'spara-leave-inbound',
         } as NotificationOptions);
         notif.onclick = () => { window.focus(); setTab('leaves'); };
@@ -587,6 +608,27 @@ export default function AdminDashboard({
                     {actionStoreCount}
                   </span>
                 )}
+              </button>
+            )}
+
+{(canSeeLeaves || canSeeAdvances || canSeeStore) && (
+              <button
+                onClick={() => { setTab('history'); setMobileOpen(false); }}
+                className={`group flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
+                  tab === 'history'
+                    ? 'bg-zinc-800/90 font-semibold text-white ring-1 ring-white/10 shadow-xs'
+                    : 'text-zinc-400 hover:bg-zinc-900/60 hover:text-zinc-200'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <History className={`h-4 w-4 transition-colors ${tab === 'history' ? 'text-emerald-400' : 'text-zinc-500 group-hover:text-zinc-300'}`} />
+                  <span className="tracking-tight">Action History</span>
+                </div>
+                <span className="text-[10px] font-mono text-zinc-500">
+                  {(canSeeLeaves ? allLeaves.filter((l) => l.status !== 'pending').length : 0) +
+                    (canSeeAdvances ? visibleAdvances.filter((a) => ['paid_settled', 'rejected_by_boss', 'guarantor_rejected'].includes(a.status)).length : 0) +
+                    (canSeeStore ? visibleStore.filter((s) => ['issued_completed', 'rejected_by_mdo'].includes(s.status)).length : 0)}
+                </span>
               </button>
             )}
 
@@ -1056,10 +1098,10 @@ export default function AdminDashboard({
                                 </div>
                                 <p className="text-[11px] text-slate-500 truncate">
                                   <span className="font-mono font-medium text-slate-700">
-                                    {l.start_date}{l.end_date && l.end_date !== l.start_date ? ` → ${l.end_date}` : ''}
+                                    {formatDate(l.start_date)}{l.end_date && l.end_date !== l.start_date ? ` → ${formatDate(l.end_date)}` : ''}
                                   </span>
                                   <span className="mx-1.5 text-slate-300">·</span>
-                                  <span className="capitalize">{l.type.replace('_', ' ')} ({l.days_count || 1}d)</span>
+                                  <span>{formatLeaveDuration(l)}</span>
                                   {l.reason ? ` — ${l.reason}` : ''}
                                 </p>
                               </div>
@@ -1228,11 +1270,11 @@ export default function AdminDashboard({
                                   <div className="min-w-0">
                                     <p className="font-medium text-slate-900 truncate">{l.applicant?.full_name}</p>
                                     <p className="text-[11px] text-slate-500 truncate">
-                                      {l.applicant?.department} · {l.type.replace('_', ' ')}
+                                      {l.applicant?.department} · {formatLeaveDuration(l)}
                                     </p>
                                   </div>
                                   <span className="shrink-0 font-mono text-[10px] text-slate-500">
-                                    {l.end_date && l.end_date !== l.start_date ? `→ ${l.end_date}` : 'Today'}
+                                    {l.end_date && l.end_date !== l.start_date ? `→ ${formatDate(l.end_date)}` : 'Today'}
                                   </span>
                                 </div>
                               ))
@@ -1251,7 +1293,7 @@ export default function AdminDashboard({
                                 <div key={`up-${l.id}`} className="flex items-center justify-between rounded-lg bg-slate-50/70 px-3 py-1.5 text-[11px]">
                                   <span className="font-medium text-slate-700 truncate">{l.applicant?.full_name}</span>
                                   <span className="shrink-0 font-mono text-[10px] text-slate-500">
-                                    {l.start_date} ({l.days_count || 1}d)
+                                    {formatDate(l.start_date)} ({l.days_count || 1}d)
                                   </span>
                                 </div>
                               ))}
@@ -1361,9 +1403,9 @@ export default function AdminDashboard({
 
                       {/* Middle Details Pill Row */}
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                        <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
+                      <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
                           <Calendar className="h-3 w-3 text-slate-500" />
-                          {isDateRange ? `${l.start_date} → ${l.end_date}` : l.start_date}
+                          {isDateRange ? `${formatDate(l.start_date)} → ${formatDate(l.end_date)}` : formatDate(l.start_date)}
                         </span>
                         <span className="rounded bg-blue-50 px-2 py-0.5 font-semibold text-blue-700 capitalize border border-blue-200/60">
                           {l.type.replace('_', ' ')} ({l.days_count || 1}d)
@@ -1520,14 +1562,14 @@ export default function AdminDashboard({
                           <td className="px-4 py-3.5 whitespace-nowrap">
                             <div className="flex items-center gap-1.5 font-semibold text-slate-800">
                               <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                              <span>{isDateRange ? `${l.start_date} → ${l.end_date}` : l.start_date}</span>
+                              <span>{isDateRange ? `${formatDate(l.start_date)} → ${formatDate(l.end_date)}` : formatDate(l.start_date)}</span>
                             </div>
                           </td>
 
                           {/* Col 3: Type & Duration */}
                           <td className="px-4 py-3.5 whitespace-nowrap">
-                            <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 capitalize border border-blue-200/60">
-                              {l.type.replace('_', ' ')} ({l.days_count || 1}d)
+                            <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 border border-blue-200/60">
+                              {formatLeaveDuration(l)}
                             </span>
                             {l.type === 'short_leave' && l.start_time && (
                               <div className="mt-1 font-mono text-[10px] font-bold text-indigo-600">
@@ -1907,6 +1949,162 @@ export default function AdminDashboard({
             </div>
           )}
 
+          {/* ================= TAB: ACTION HISTORY ================= */}
+          {tab === 'history' && (() => {
+            const q = historySearch.toLowerCase();
+            const historyLeaves = allLeaves.filter(
+              (l) =>
+                l.status !== 'pending' &&
+                (!q ||
+                  l.applicant?.full_name?.toLowerCase().includes(q) ||
+                  l.applicant?.emp_code?.toLowerCase().includes(q) ||
+                  l.applicant?.department?.toLowerCase().includes(q))
+            );
+            const historyAdvances = visibleAdvances.filter(
+              (a) =>
+                ['paid_settled', 'rejected_by_boss', 'guarantor_rejected'].includes(a.status) &&
+                (!q ||
+                  a.applicant?.full_name?.toLowerCase().includes(q) ||
+                  a.applicant?.emp_code?.toLowerCase().includes(q) ||
+                  a.reason?.toLowerCase().includes(q))
+            );
+            const historyStore = visibleStore.filter(
+              (s) =>
+                ['issued_completed', 'rejected_by_mdo'].includes(s.status) &&
+                (!q ||
+                  s.title?.toLowerCase().includes(q) ||
+                  s.applicant?.full_name?.toLowerCase().includes(q) ||
+                  s.applicant?.emp_code?.toLowerCase().includes(q) ||
+                  s.category?.toLowerCase().includes(q))
+            );
+
+            return (
+              <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+                <div className="flex flex-col gap-3 border-b border-slate-200/80 bg-slate-50/70 p-3.5 sm:px-5 sm:py-3.5 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h2 className="text-xs font-bold tracking-tight text-slate-900 uppercase">Action History / Archive</h2>
+                    <p className="text-[11px] text-slate-500 mt-0.5">All approved, rejected, settled &amp; issued records</p>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+                    <div className="relative w-full sm:w-52">
+                      <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                      <input
+                        type="text"
+                        placeholder="Search archive..."
+                        value={historySearch}
+                        onChange={(e) => setHistorySearch(e.target.value)}
+                        className="h-8 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 text-xs text-slate-900 outline-none focus:border-slate-400"
+                      />
+                    </div>
+
+                    <div className="flex items-center rounded-lg border border-slate-200 bg-white p-1 text-[11px] font-semibold text-slate-600">
+                      {canSeeLeaves && (
+                        <button
+                          onClick={() => setHistoryType('leaves')}
+                          className={`flex-1 sm:flex-initial rounded-md px-2.5 py-1 text-xs transition ${
+                            historyType === 'leaves' ? 'bg-slate-900 font-bold text-white' : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          Leaves ({historyLeaves.length})
+                        </button>
+                      )}
+                      {canSeeAdvances && (
+                        <button
+                          onClick={() => setHistoryType('advances')}
+                          className={`flex-1 sm:flex-initial rounded-md px-2.5 py-1 text-xs transition ${
+                            historyType === 'advances' ? 'bg-slate-900 font-bold text-white' : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          Advances ({historyAdvances.length})
+                        </button>
+                      )}
+                      {canSeeStore && (
+                        <button
+                          onClick={() => setHistoryType('store')}
+                          className={`flex-1 sm:flex-initial rounded-md px-2.5 py-1 text-xs transition ${
+                            historyType === 'store' ? 'bg-slate-900 font-bold text-white' : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          Store ({historyStore.length})
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="divide-y divide-slate-100">
+                  {historyType === 'leaves' && canSeeLeaves && (
+                    historyLeaves.length > 0 ? historyLeaves.map((l) => (
+                      <div key={l.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70">
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-slate-900 text-xs">{l.applicant?.full_name}</span>
+                            <span className="font-mono text-[10px] text-slate-500">{l.applicant?.emp_code} • {l.applicant?.department}</span>
+                            <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700">
+                              {l.end_date && l.end_date !== l.start_date ? `${formatDate(l.start_date)} → ${formatDate(l.end_date)}` : formatDate(l.start_date)} · {formatLeaveDuration(l)}
+                            </span>
+                          </div>
+                          {l.reason && <p className="text-xs text-slate-600 italic">“{l.reason}”</p>}
+                          {l.remarks && <p className="text-[11px] text-amber-800">Note: {l.remarks}</p>}
+                        </div>
+                        <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                          {statusBadge(l.status)}
+                          {l.status === 'approved' && (currentUser.role === 'boss' || currentUser.role === 'hr_mdo') && (
+                            <button
+                              onClick={() => setActiveAction({ id: l.id, type: 'revoke', applicantName: l.applicant?.full_name })}
+                              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+                            >
+                              <RotateCcw className="h-3 w-3" />
+                              <span>Revoke</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )) : <div className="p-12 text-center text-xs text-slate-400">No leave history records.</div>
+                  )}
+
+                  {historyType === 'advances' && canSeeAdvances && (
+                    historyAdvances.length > 0 ? historyAdvances.map((a) => (
+                      <div key={a.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70">
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-slate-900 text-xs">{a.applicant?.full_name}</span>
+                            <span className="font-mono text-[10px] text-slate-500">{a.applicant?.emp_code}</span>
+                            <span className="rounded bg-emerald-50 px-2 py-0.5 font-mono text-xs font-bold text-emerald-800 border border-emerald-200/60">
+                              ₹{Number(a.amount).toLocaleString('en-IN')}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-600">{a.reason || 'Salary Advance'}</p>
+                        </div>
+                        <div className="shrink-0">{statusBadge(a.status)}</div>
+                      </div>
+                    )) : <div className="p-12 text-center text-xs text-slate-400">No advance history records.</div>
+                  )}
+
+                  {historyType === 'store' && canSeeStore && (
+                    historyStore.length > 0 ? historyStore.map((s) => (
+                      <div key={s.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70">
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-slate-900 text-xs">{s.title}</span>
+                            <span className="rounded bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-purple-700 uppercase">
+                              {s.category.replace('_', ' ')}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-500">
+                            By <strong className="text-slate-700">{s.applicant?.full_name}</strong> ({s.applicant?.emp_code}) {s.description && `• ${s.description}`}
+                          </p>
+                        </div>
+                        <div className="shrink-0">{statusBadge(s.status)}</div>
+                      </div>
+                    )) : <div className="p-12 text-center text-xs text-slate-400">No store history records.</div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+
           {/* ================= TAB: STAFF DIRECTORY ================= */}
           {tab === 'staff' && canSeeStaff && (
             <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
@@ -2165,7 +2363,7 @@ export default function AdminDashboard({
                               Leave · {l.type.replace('_', ' ')}
                             </p>
                             <p className="mt-0.5 font-mono text-[11px] text-slate-500">
-                              {l.start_date}
+                              {l.end_date && l.end_date !== l.start_date ? `${formatDate(l.start_date)} → ${formatDate(l.end_date)}` : formatDate(l.start_date)}
                               {l.type === 'short_leave' && l.start_time
                                 ? ` (${l.start_time}–${l.end_time})`
                                 : ` · ${l.days_count}d`}
@@ -3023,6 +3221,17 @@ export default function AdminDashboard({
                 {actionStoreCount}
               </span>
             )}
+          </button>
+        )}
+        {(canSeeLeaves || canSeeAdvances || canSeeStore) && (
+          <button
+            onClick={() => setTab('history')}
+            className={`flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition ${
+              tab === 'history' ? 'text-slate-900 bg-slate-100' : 'text-slate-500'
+            }`}
+          >
+            <History className="h-4 w-4" />
+            <span>History</span>
           </button>
         )}
         {canSeeStaff && (
