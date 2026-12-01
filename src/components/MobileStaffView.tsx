@@ -565,7 +565,7 @@ export default function MobileStaffView({
               </div>
 
               <div className="space-y-2.5">
-              {myLeaves.map((l) => {
+                {myLeaves.map((l) => {
                   const isOpen = !!expandedItems[`leave-${l.id}`];
                   return (
                     <div

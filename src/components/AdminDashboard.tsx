@@ -77,6 +77,10 @@ export default function AdminDashboard({
 
   const [staffSearch, setStaffSearch] = useState('');
   const [leaveSearch, setLeaveSearch] = useState('');
+  const [leaveDateFilter, setLeaveDateFilter] = useState('');
+  const [selectedRosterDate, setSelectedRosterDate] = useState(() =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+  );
   const [filterStatus, setFilterStatus] = useState<'all' | 'pending' | 'resolved'>('pending');
   const [queueFilter, setQueueFilter] = useState<'all' | 'leave' | 'advance' | 'store'>('all');
   const [advanceSearch, setAdvanceSearch] = useState('');
@@ -313,6 +317,21 @@ export default function AdminDashboard({
     return y && m && day ? `${day}/${m}/${y}` : d;
   };
 
+  const formatAppliedAt = (ts?: string | null) => {
+    if (!ts) return '';
+    const dt = new Date(ts);
+    if (Number.isNaN(dt.getTime())) return '';
+    return new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    }).format(dt);
+  };
+
   const formatLeaveDuration = (l: any) => {
     if (l.type === 'full_day') {
       const d = Number(l.days_count || 1);
@@ -336,11 +355,29 @@ export default function AdminDashboard({
     );
   };
 
+  const addDaysIST = (baseDateStr: string, offsetDays: number) => {
+    const [y, m, d] = baseDateStr.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + offsetDays)).toISOString().slice(0, 10);
+  };
+  const tomorrowIST = addDaysIST(todayIST, 1);
+  const dayAfterIST = addDaysIST(todayIST, 2);
+
   const pendingLeavesCount = allLeaves.filter((l) => l.status === 'pending').length;
   const onLeaveTodayList = allLeaves.filter(
     (l) => l.status === 'approved' && l.start_date <= todayIST && (l.end_date || l.start_date) >= todayIST
   );
   const onLeaveTodayCount = onLeaveTodayList.length;
+
+  const rosterLeavesForDate = allLeaves
+    .filter(
+      (l) =>
+        (l.status === 'approved' || l.status === 'pending') &&
+        l.start_date <= selectedRosterDate &&
+        (l.end_date || l.start_date) >= selectedRosterDate
+    )
+    .sort((a, b) => (a.status === 'approved' ? -1 : 1) - (b.status === 'approved' ? -1 : 1));
+  const rosterApprovedCount = rosterLeavesForDate.filter((l) => l.status === 'approved').length;
+  const rosterPendingCount = rosterLeavesForDate.filter((l) => l.status === 'pending').length;
 
   const bossPendingAdvances = allAdvances.filter((a) => a.status === 'pending_boss');
   const accountsPayableAdvances = allAdvances.filter((a) => a.status === 'approved_for_accounts');
@@ -378,6 +415,11 @@ export default function AdminDashboard({
       l.applicant?.emp_code?.toLowerCase().includes(leaveSearch.toLowerCase()) ||
       l.applicant?.department?.toLowerCase().includes(leaveSearch.toLowerCase());
     if (!matchesSearch) return false;
+    if (leaveDateFilter) {
+      const overlapsDate =
+        l.start_date <= leaveDateFilter && (l.end_date || l.start_date) >= leaveDateFilter;
+      if (!overlapsDate) return false;
+    }
     if (filterStatus === 'pending') return l.status === 'pending';
     if (filterStatus === 'resolved') return l.status !== 'pending';
     return true;
@@ -1034,7 +1076,7 @@ export default function AdminDashboard({
                 {/* Equal-Height 2-Column Workspace */}
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-stretch">
                   {/* Action Queue */}
-                  <section className="lg:col-span-12 flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs">
+                  <section className={`${canSeeLeaves ? 'lg:col-span-8' : 'lg:col-span-12'} flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs`}>
                     <div className="max-h-[60dvh] sm:max-h-[calc(100dvh-300px)] overflow-y-auto overscroll-contain">
                       <div className="sticky top-0 z-20 rounded-t-xl flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 bg-white/95 backdrop-blur-md px-4 py-3">
                         <div className="flex items-center gap-2">
@@ -1126,6 +1168,12 @@ export default function AdminDashboard({
                                     <span>{formatLeaveDuration(l)}</span>
                                     {l.reason ? ` — ${formatReason(l.reason)}` : ''}
                                   </p>
+                                  {l.created_at && (
+                                    <p className={`${isOpen ? 'flex' : 'hidden sm:flex'} items-center gap-1 font-mono text-[10px] text-slate-400`}>
+                                      <Clock className="h-3 w-3 shrink-0" />
+                                      <span>Applied: {formatAppliedAt(l.created_at)}</span>
+                                    </p>
+                                  )}
                                 </div>
                               </div>
 
@@ -1243,6 +1291,112 @@ export default function AdminDashboard({
                       </button>
                     </div>
                   </section>
+
+                  {/* Who's On Leave (Specific Date Roster) */}
+                  {canSeeLeaves && (
+                    <section className="lg:col-span-4 flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs">
+                      <div className="max-h-[60dvh] sm:max-h-[calc(100dvh-300px)] overflow-y-auto overscroll-contain">
+                        <div className="sticky top-0 z-20 rounded-t-xl border-b border-slate-100 bg-white/95 backdrop-blur-md px-4 py-3 space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <Calendar className="h-3.5 w-3.5 text-slate-500" />
+                              <h2 className="text-xs font-semibold text-slate-900">Who&apos;s On Leave</h2>
+                            </div>
+                            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700">
+                              {formatDate(selectedRosterDate)}
+                            </span>
+                          </div>
+
+                          {/* Quick Day Presets + Custom Date Picker */}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {[
+                              { label: 'Today', value: todayIST },
+                              { label: 'Tomorrow', value: tomorrowIST },
+                              { label: 'Day After', value: dayAfterIST },
+                            ].map((preset) => (
+                              <button
+                                key={preset.label}
+                                type="button"
+                                onClick={() => setSelectedRosterDate(preset.value)}
+                                className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
+                                  selectedRosterDate === preset.value
+                                    ? 'bg-slate-900 text-white font-semibold'
+                                    : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                                }`}
+                              >
+                                {preset.label}
+                              </button>
+                            ))}
+                            <input
+                              type="date"
+                              value={selectedRosterDate}
+                              onChange={(e) => e.target.value && setSelectedRosterDate(e.target.value)}
+                              className="ml-auto h-7 rounded-md border border-slate-200 bg-slate-50 px-2 font-mono text-[11px] text-slate-700 outline-none focus:border-slate-400"
+                            />
+                          </div>
+
+                          {/* Summary Strip */}
+                          <div className="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px]">
+                            <span className="text-slate-600">
+                              <strong className="text-emerald-700">{rosterApprovedCount} Approved</strong>
+                              {rosterPendingCount > 0 && (
+                                <span className="text-amber-700"> · {rosterPendingCount} Pending</span>
+                              )}
+                            </span>
+                            <span className="font-mono text-[10px] text-slate-500">
+                              Present: {Math.max(0, staffDirectory.length - rosterApprovedCount)}/{staffDirectory.length}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="divide-y divide-slate-100">
+                          {rosterLeavesForDate.map((l) => (
+                            <div key={`ros-${l.id}`} className="px-4 py-3 flex items-center justify-between gap-2.5 hover:bg-slate-50/60">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-[10px] font-semibold text-slate-700">
+                                  {getInitials(l.applicant?.full_name)}
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="truncate text-xs font-semibold text-slate-900">
+                                    {l.applicant?.full_name}
+                                  </p>
+                                  <p className="truncate text-[10px] text-slate-500">
+                                    {l.applicant?.department || l.applicant?.emp_code} · {formatLeaveDuration(l)}
+                                    {l.type === 'short_leave' && l.start_time ? ` (${l.start_time}–${l.end_time})` : ''}
+                                  </p>
+                                </div>
+                              </div>
+                              {statusBadge(l.status)}
+                            </div>
+                          ))}
+
+                          {rosterLeavesForDate.length === 0 && (
+                            <div className="px-4 py-10 text-center">
+                              <p className="text-xs font-medium text-slate-700">Full team available</p>
+                              <p className="mt-0.5 text-[11px] text-slate-400">
+                                Nobody is on leave on {formatDate(selectedRosterDate)}.
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/40 px-4 py-2.5 text-[11px] text-slate-500">
+                        <span>{rosterLeavesForDate.length} scheduled</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLeaveDateFilter(selectedRosterDate);
+                            setFilterStatus('all');
+                            setTab('leaves');
+                          }}
+                          className="font-medium text-slate-700 hover:text-slate-950 transition"
+                        >
+                          View in Leaves →
+                        </button>
+                      </div>
+                    </section>
+                  )}
                 </div>
               </div>
             );
@@ -1265,7 +1419,7 @@ export default function AdminDashboard({
 
                 {/* Filter and Search Bar: Full width stack on mobile, inline on desktop */}
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
-                  <div className="relative w-full sm:w-56">
+                  <div className="relative w-full sm:w-48">
                     <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
                     <input
                       type="text"
@@ -1274,6 +1428,26 @@ export default function AdminDashboard({
                       onChange={(e) => setLeaveSearch(e.target.value)}
                       className="h-8 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 text-xs text-slate-900 outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-300 transition"
                     />
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="date"
+                      value={leaveDateFilter}
+                      onChange={(e) => setLeaveDateFilter(e.target.value)}
+                      title="Filter leaves on specific date"
+                      className="h-8 w-full sm:w-auto rounded-lg border border-slate-200 bg-white px-2.5 font-mono text-xs text-slate-700 outline-none focus:border-slate-400"
+                    />
+                    {leaveDateFilter && (
+                      <button
+                        type="button"
+                        onClick={() => setLeaveDateFilter('')}
+                        title="Clear date filter"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-3 sm:flex items-center rounded-lg border border-slate-200 bg-white p-1 text-[11px] font-semibold text-slate-600 shadow-2xs">
@@ -1358,6 +1532,12 @@ export default function AdminDashboard({
                         <span className="rounded bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
                           {remaining}d left
                         </span>
+                        {l.created_at && (
+                          <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-600">
+                            <Clock className="h-3 w-3" />
+                            Applied: {formatAppliedAt(l.created_at)}
+                          </span>
+                        )}
                       </div>
 
                       {/* Reason & Office Remark */}
@@ -1505,6 +1685,12 @@ export default function AdminDashboard({
                               <Calendar className="h-3.5 w-3.5 text-slate-400" />
                               <span>{isDateRange ? `${formatDate(l.start_date)} → ${formatDate(l.end_date)}` : formatDate(l.start_date)}</span>
                             </div>
+                            {l.created_at && (
+                              <div className="mt-1 flex items-center gap-1 font-mono text-[10px] text-slate-400">
+                                <Clock className="h-3 w-3" />
+                                <span>Applied: {formatAppliedAt(l.created_at)}</span>
+                              </div>
+                            )}
                           </td>
 
                           {/* Col 3: Type & Duration */}
@@ -1985,6 +2171,12 @@ export default function AdminDashboard({
                             <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700">
                               {l.end_date && l.end_date !== l.start_date ? `${formatDate(l.start_date)} → ${formatDate(l.end_date)}` : formatDate(l.start_date)} · {formatLeaveDuration(l)}
                             </span>
+                            {l.created_at && (
+                              <span className="inline-flex items-center gap-1 font-mono text-[10px] text-slate-400">
+                                <Clock className="h-3 w-3" />
+                                Applied: {formatAppliedAt(l.created_at)}
+                              </span>
+                            )}
                           </div>
                           {l.reason && <p className="text-xs text-slate-700 whitespace-pre-wrap break-words">{formatReason(l.reason)}</p>}
                           {l.remarks && <p className="text-[11px] text-amber-800">Note: {l.remarks}</p>}
