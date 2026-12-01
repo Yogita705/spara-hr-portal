@@ -919,8 +919,8 @@ export default function AdminDashboard({
           {tab === 'advances' && canSeeAdvances && (
             <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
               <div className="border-b border-slate-200 bg-slate-50/50 p-4">
-                <h2 className="text-sm font-bold text-slate-900">Salary Advances & 4-Guarantor Pipeline</h2>
-                <p className="text-xs text-slate-500">Track guarantor consents, management approvals, and payout disbursements</p>
+              <h2 className="text-sm font-bold text-slate-900">Salary Advances</h2>
+              <p className="text-xs text-slate-500">Manage staff advances and payout approvals</p>
               </div>
 
               <div className="divide-y divide-slate-100">
@@ -997,8 +997,8 @@ export default function AdminDashboard({
           {tab === 'store' && canSeeStore && (
             <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
               <div className="border-b border-slate-200 bg-slate-50/50 p-4">
-                <h2 className="text-sm font-bold text-slate-900">Store, Stationery & IT Maintenance</h2>
-                <p className="text-xs text-slate-500">Approve uniform allocations, hardware repairs, and stationery requests</p>
+              <h2 className="text-sm font-bold text-slate-900">Store & Supplies</h2>
+              <p className="text-xs text-slate-500">Manage uniforms, stationery, and repair requests</p>
               </div>
 
               <div className="divide-y divide-slate-100">
