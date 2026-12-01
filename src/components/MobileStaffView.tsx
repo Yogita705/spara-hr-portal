@@ -58,6 +58,13 @@ export default function MobileStaffView({
   }, []);
   const router = useRouter();
 
+  // 👉 FAIL-SAFE: Agar Dashboard wali ID mobile me yahan aa jaye, turant /dashboard par bhejo
+  useEffect(() => {
+    if (currentUser?.role && currentUser.role !== 'staff') {
+      router.replace('/dashboard');
+    }
+  }, [currentUser?.role, router]);
+
   const audioCtxRef = useRef<AudioContext | null>(null);
 
   // 1. Mobile WebKit & Android Gesture Unlock (Audio + Voice + Notification Permission)
