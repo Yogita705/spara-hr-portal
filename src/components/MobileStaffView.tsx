@@ -32,7 +32,7 @@ export default function MobileStaffView({
   guarantorRequests,
   notifications,
 }: {
-  currentUser: { id: string; full_name: string; emp_code: string; annual_leave_quota: number; leaves_used: number; role: string };
+  currentUser: { id: string; full_name: string; emp_code: string; annual_leave_quota: number; leaves_used: number; role: string; preferred_lang?: string };
   allEmployees: Employee[];
   myLeaves: any[];
   myAdvances: any[];
@@ -42,8 +42,8 @@ export default function MobileStaffView({
 }) {
   const [activeTab, setActiveTab] = useState<'home' | 'leave' | 'advance' | 'store' | 'alerts'>('home');
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-  // Bhasha switch: Default Hindi rahegi taaki labour ko aasaani ho
-  const [lang, setLang] = useState<'hi' | 'en'>('hi');
+  // Supabase ke preferred_lang ke hisaab se default language set hogi
+  const [lang, setLang] = useState<'hi' | 'en'>(currentUser.preferred_lang === 'en' ? 'en' : 'hi');
   const t = (hi: string, en: string) => (lang === 'hi' ? hi : en);
   const [busy, setBusy] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<any>(null);
