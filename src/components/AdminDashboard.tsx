@@ -97,6 +97,9 @@ export default function AdminDashboard({
   const [activeAction, setActiveAction] = useState<{ id: string; type: 'remark' | 'reject' | 'revoke' | 'approve'; applicantName: string; module?: 'leave' | 'advance' | 'store'; detail?: string } | null>(null);
   const [actionInput, setActionInput] = useState('');
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [expandedMobileIds, setExpandedMobileIds] = useState<Record<string, boolean>>({});
+  const toggleMobileExpand = (id: string) =>
+    setExpandedMobileIds((prev) => ({ ...prev, [id]: !prev[id] }));
   const router = useRouter();
 
   const showFeedback = (text: string, isError = false) => {
@@ -406,7 +409,7 @@ export default function AdminDashboard({
       setLiveToast({
         type: 'leave',
         title: 'NEW LEAVE REQUEST',
-        desc: `${latest?.applicant?.full_name || 'Staff'} (${latest?.applicant?.emp_code || 'EMP'}) scheduled ${latest?.type?.replace('_', ' ')} (${latest?.days_count || 1}d) starting ${formatDate(latest?.start_date)}.`,
+        desc: `${latest?.applicant?.full_name || 'Staff'} (${latest?.applicant?.emp_code || 'EMP'}) scheduled ${formatLeaveDuration(latest)} starting ${formatDate(latest?.start_date)}.`,
         targetTab: 'leaves',
       });
       if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
@@ -1085,61 +1088,78 @@ export default function AdminDashboard({
                       </div>
 
                       <div className="divide-y divide-slate-100">
-                        {showLeaves && queueLeaves.slice(0, 6).map((l) => (
-                          <div key={`ql-${l.id}`} className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/60 transition">
-                            <div className="flex items-start gap-3 min-w-0">
-                              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-700">
-                                {getInitials(l.applicant?.full_name)}
-                              </div>
-                              <div className="min-w-0 space-y-0.5">
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="text-xs font-semibold text-slate-900 truncate">{l.applicant?.full_name}</span>
-                                  <span className="font-mono text-[10px] text-slate-400">{l.applicant?.emp_code}</span>
-                                  {l.applicant?.department && (
-                                    <span className="text-[11px] text-slate-400">· {l.applicant.department}</span>
-                                  )}
+                      {showLeaves && queueLeaves.slice(0, 6).map((l) => {
+                          const isOpen = !!expandedMobileIds[`ql-${l.id}`];
+                          return (
+                            <div key={`ql-${l.id}`} className="px-4 py-3 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 hover:bg-slate-50/60 transition">
+                              <div className="flex items-start gap-3 min-w-0">
+                                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-700">
+                                  {getInitials(l.applicant?.full_name)}
                                 </div>
-                                <p className="text-[11px] text-slate-500 line-clamp-2 break-words">
-                                  <span className="font-mono font-medium text-slate-700">
-                                    {formatDate(l.start_date)}{l.end_date && l.end_date !== l.start_date ? ` → ${formatDate(l.end_date)}` : ''}
-                                  </span>
-                                  <span className="mx-1.5 text-slate-300">·</span>
-                                  <span>{formatLeaveDuration(l)}</span>
-                                  {l.reason ? ` — ${formatReason(l.reason)}` : ''}
-                                </p>
+                                <div className="min-w-0 flex-1 space-y-0.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleMobileExpand(`ql-${l.id}`)}
+                                    className="flex w-full items-center justify-between gap-2 text-left sm:pointer-events-none"
+                                  >
+                                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                      <span className="text-xs font-semibold text-slate-900 truncate">{l.applicant?.full_name}</span>
+                                      <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 sm:hidden">
+                                        {formatLeaveDuration(l)}
+                                      </span>
+                                      <span className="hidden sm:inline font-mono text-[10px] text-slate-400">{l.applicant?.emp_code}</span>
+                                      {l.applicant?.department && (
+                                        <span className="hidden sm:inline text-[11px] text-slate-400">· {l.applicant.department}</span>
+                                      )}
+                                    </div>
+                                    <ChevronRight className={`h-4 w-4 shrink-0 text-slate-400 transition-transform sm:hidden ${isOpen ? 'rotate-90 text-slate-700' : ''}`} />
+                                  </button>
+
+                                  <p className={`${isOpen ? 'block' : 'hidden sm:block'} text-[11px] text-slate-500 line-clamp-2 break-words`}>
+                                    <span className="sm:hidden font-mono text-[10px] text-slate-400">
+                                      {l.applicant?.emp_code}{l.applicant?.department ? ` · ${l.applicant.department}` : ''} ·{' '}
+                                    </span>
+                                    <span className="font-mono font-medium text-slate-700">
+                                      {formatDate(l.start_date)}{l.end_date && l.end_date !== l.start_date ? ` → ${formatDate(l.end_date)}` : ''}
+                                    </span>
+                                    <span className="mx-1.5 text-slate-300">·</span>
+                                    <span>{formatLeaveDuration(l)}</span>
+                                    {l.reason ? ` — ${formatReason(l.reason)}` : ''}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className={`${isOpen ? 'flex' : 'hidden sm:flex'} items-center gap-1.5 shrink-0 pl-11 sm:pl-0`}>
+                                <button
+                                  onClick={() => {
+                                    setActiveAction({ id: l.id, type: 'remark', applicantName: l.applicant?.full_name });
+                                    setActionInput('');
+                                  }}
+                                  title="Send Note"
+                                  className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition"
+                                >
+                                  <MessageSquareText className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    setActiveAction({ id: l.id, type: 'reject', applicantName: l.applicant?.full_name });
+                                    setActionInput('');
+                                  }}
+                                  className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 transition"
+                                >
+                                  Reject
+                                </button>
+                                <button
+                                  disabled={busyId === l.id}
+                                  onClick={() => setActiveAction({ id: l.id, type: 'approve', applicantName: l.applicant?.full_name, module: 'leave', detail: `${formatDate(l.start_date)} (${formatLeaveDuration(l)})` })}
+                                  className="rounded-md bg-slate-900 px-3 py-1 text-[11px] font-medium text-white hover:bg-slate-800 disabled:opacity-50 transition"
+                                >
+                                  {busyId === l.id ? 'Saving...' : 'Approve'}
+                                </button>
                               </div>
                             </div>
-
-                            <div className="flex items-center gap-1.5 shrink-0 pl-11 sm:pl-0">
-                              <button
-                                onClick={() => {
-                                  setActiveAction({ id: l.id, type: 'remark', applicantName: l.applicant?.full_name });
-                                  setActionInput('');
-                                }}
-                                title="Send Note"
-                                className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition"
-                              >
-                                <MessageSquareText className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                onClick={() => {
-                                  setActiveAction({ id: l.id, type: 'reject', applicantName: l.applicant?.full_name });
-                                  setActionInput('');
-                                }}
-                                className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 transition"
-                              >
-                                Reject
-                              </button>
-                              <button
-                                disabled={busyId === l.id}
-                                onClick={() => setActiveAction({ id: l.id, type: 'approve', applicantName: l.applicant?.full_name, module: 'leave', detail: `${formatDate(l.start_date)} (${formatLeaveDuration(l)})` })}
-                                className="rounded-md bg-slate-900 px-3 py-1 text-[11px] font-medium text-white hover:bg-slate-800 disabled:opacity-50 transition"
-                              >
-                                {busyId === l.id ? 'Saving...' : 'Approve'}
-                              </button>
-                            </div>
-                          </div>
-                        ))}
+                          );
+                        })}
 
                         {showAdvances && queueAdvances.slice(0, 4).map((a) => (
                           <div key={`qa-${a.id}`} className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/60 transition">
@@ -1292,33 +1312,42 @@ export default function AdminDashboard({
                   const used = Number(l.applicant?.leaves_used || 0);
                   const remaining = Math.max(0, totalQuota - used);
                   const isDateRange = l.end_date && l.end_date !== l.start_date;
+                  const isOpen = !!expandedMobileIds[`mob-leave-${l.id}`];
 
                   return (
-                    <div key={l.id} className="p-4 space-y-3">
-                      {/* Top Row: User + Status */}
-                      <div className="flex items-start justify-between gap-2">
+                    <div key={l.id} className="p-3.5">
+                      {/* Compact Collapsed Row (Tap to Expand) */}
+                      <button
+                        type="button"
+                        onClick={() => toggleMobileExpand(`mob-leave-${l.id}`)}
+                        className="flex w-full items-center justify-between gap-2 text-left"
+                      >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-900 font-bold text-xs text-white">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 font-bold text-[11px] text-white">
                             {getInitials(l.applicant?.full_name)}
                           </div>
                           <div className="min-w-0">
                             <p className="font-bold text-slate-900 truncate text-xs">{l.applicant?.full_name}</p>
                             <p className="font-mono text-[10px] text-slate-500 truncate">
-                              {l.applicant?.emp_code} • {l.applicant?.department}
+                              {formatLeaveDuration(l)} · {isDateRange ? `${formatDate(l.start_date)} → ${formatDate(l.end_date)}` : formatDate(l.start_date)}
                             </p>
                           </div>
                         </div>
-                        {statusBadge(l.status)}
-                      </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {statusBadge(l.status)}
+                          <ChevronRight className={`h-4 w-4 text-slate-400 transition-transform ${isOpen ? 'rotate-90 text-slate-700' : ''}`} />
+                        </div>
+                      </button>
 
-                      {/* Middle Details Pill Row */}
+                      {/* Expandable Details */}
+                      {isOpen && (
+                        <div className="mt-3 space-y-2.5 border-t border-slate-100 pt-3">
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                      <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
-                          <Calendar className="h-3 w-3 text-slate-500" />
-                          {isDateRange ? `${formatDate(l.start_date)} → ${formatDate(l.end_date)}` : formatDate(l.start_date)}
+                        <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-600">
+                          {l.applicant?.emp_code} • {l.applicant?.department}
                         </span>
-                        <span className="rounded bg-blue-50 px-2 py-0.5 font-semibold text-blue-700 capitalize border border-blue-200/60">
-                          {l.type.replace('_', ' ')} ({l.days_count || 1}d)
+                        <span className="rounded bg-blue-50 px-2 py-0.5 font-semibold text-blue-700 border border-blue-200/60">
+                          {formatLeaveDuration(l)}
                         </span>
                         {l.type === 'short_leave' && l.start_time && (
                           <span className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2 py-0.5 font-mono text-[10px] font-bold text-indigo-700 border border-indigo-200/60">
@@ -1418,11 +1447,13 @@ export default function AdminDashboard({
                           </button>
                         </div>
                       ) : null}
-                    </div>
-                  );
-                })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
 
-                {filteredLeaves.length === 0 && (
+              {filteredLeaves.length === 0 && (
                   <div className="p-10 text-center">
                     <Calendar className="mx-auto h-7 w-7 text-slate-300" />
                     <p className="mt-2 text-xs font-semibold text-slate-600">No leave requests found</p>
@@ -2265,25 +2296,46 @@ export default function AdminDashboard({
 
                     <div className="space-y-2.5">
                       {/* Personal Leaves */}
-                      {myLeaves.map((l) => (
-                        <div
-                          key={l.id}
-                          className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-slate-900 capitalize">
-                              Leave · {l.type.replace('_', ' ')}
-                            </p>
-                            <p className="mt-0.5 font-mono text-[11px] text-slate-500">
-                              {l.end_date && l.end_date !== l.start_date ? `${formatDate(l.start_date)} → ${formatDate(l.end_date)}` : formatDate(l.start_date)}
-                              {l.type === 'short_leave' && l.start_time
-                                ? ` (${l.start_time}–${l.end_time})`
-                                : ` · ${l.days_count}d`}
-                            </p>
+                      {myLeaves.map((l) => {
+                        const isOpen = !!expandedMobileIds[`my-leave-${l.id}`];
+                        return (
+                          <div
+                            key={l.id}
+                            className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => toggleMobileExpand(`my-leave-${l.id}`)}
+                              className="flex w-full items-center justify-between gap-2 text-left"
+                            >
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-slate-900">
+                                  Leave · {formatLeaveDuration(l)}
+                                </p>
+                                <p className="mt-0.5 font-mono text-[11px] text-slate-500 truncate">
+                                  {l.end_date && l.end_date !== l.start_date ? `${formatDate(l.start_date)} → ${formatDate(l.end_date)}` : formatDate(l.start_date)}
+                                  {l.type === 'short_leave' && l.start_time ? ` (${l.start_time}–${l.end_time})` : ''}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {statusBadge(l.status)}
+                                <ChevronRight className={`h-4 w-4 text-slate-400 transition-transform ${isOpen ? 'rotate-90 text-slate-700' : ''}`} />
+                              </div>
+                            </button>
+
+                            {isOpen && (l.reason || l.remarks) && (
+                              <div className="mt-2.5 space-y-1.5 border-t border-slate-100 pt-2.5 text-xs">
+                                {l.reason && <p className="text-slate-700">{formatReason(l.reason)}</p>}
+                                {l.remarks && (
+                                  <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-900">
+                                    Note: {l.remarks}
+                                  </p>
+                                )}
+                              </div>
+                            )}
                           </div>
-                          {statusBadge(l.status)}
-                        </div>
-                      ))}
+                        );
+                      })}
 
                       {/* Personal Advances */}
                       {allAdvances

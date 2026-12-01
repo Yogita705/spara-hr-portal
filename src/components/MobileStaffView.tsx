@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Calendar, IndianRupee, Package, ShieldCheck,
-  Bell, LogOut, Search, Home, ArrowLeft,
+  Bell, LogOut, Search, Home, ArrowLeft, ChevronRight,
 } from 'lucide-react';
 import {
   applyLeaveAction,
@@ -46,6 +46,22 @@ export default function MobileStaffView({
   const [lang, setLang] = useState<'hi' | 'en'>(currentUser.preferred_lang === 'en' ? 'en' : 'hi');
   const t = (hi: string, en: string) => (lang === 'hi' ? hi : en);
   const [busy, setBusy] = useState(false);
+  const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>({});
+  const toggleExpand = (id: string) => setExpandedItems((prev) => ({ ...prev, [id]: !prev[id] }));
+  const formatLeaveDuration = (l: any) => {
+    if (l.type === 'full_day') {
+      const d = Number(l.days_count || 1);
+      return `${d} ${d === 1 ? 'Day' : 'Days'}`;
+    }
+    if (l.type === 'half_day') return 'Half Day';
+    if (l.type === 'short_leave') return 'Short Leave';
+    return `${l.days_count || 1} Days`;
+  };
+  const formatDate = (d?: string | null) => {
+    if (!d) return '';
+    const [y, m, day] = d.slice(0, 10).split('-');
+    return y && m && day ? `${day}/${m}/${y}` : d;
+  };
   const [installPrompt, setInstallPrompt] = useState<any>(null);
 
   useEffect(() => {
@@ -549,25 +565,53 @@ export default function MobileStaffView({
               </div>
 
               <div className="space-y-2.5">
-                {myLeaves.map((l) => (
-                  <div
-                    key={l.id}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-slate-900 capitalize">
-                        Leave · {l.type.replace('_', ' ')}
-                      </p>
-                      <p className="mt-0.5 font-mono text-[11px] text-slate-500">
-                        {l.start_date}
-                        {l.type === 'short_leave' && l.start_time
-                          ? ` (${l.start_time}–${l.end_time})`
-                          : ` · ${l.days_count}d`}
-                      </p>
+              {myLeaves.map((l) => {
+                  const isOpen = !!expandedItems[`leave-${l.id}`];
+                  return (
+                    <div
+                      key={l.id}
+                      className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleExpand(`leave-${l.id}`)}
+                        className="flex w-full items-center justify-between gap-2 text-left"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-slate-900">
+                            Leave · {formatLeaveDuration(l)}
+                          </p>
+                          <p className="mt-0.5 font-mono text-[11px] text-slate-500 truncate">
+                            {l.end_date && l.end_date !== l.start_date
+                              ? `${formatDate(l.start_date)} → ${formatDate(l.end_date)}`
+                              : formatDate(l.start_date)}
+                            {l.type === 'short_leave' && l.start_time ? ` (${l.start_time}–${l.end_time})` : ''}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {statusBadge(l.status)}
+                          <ChevronRight className={`h-4 w-4 text-slate-400 transition-transform ${isOpen ? 'rotate-90 text-slate-700' : ''}`} />
+                        </div>
+                      </button>
+
+                      {isOpen && (
+                        <div className="mt-2.5 space-y-1.5 border-t border-slate-100 pt-2.5 text-xs">
+                          {l.reason && (
+                            <p className="text-slate-700 break-words">{l.reason}</p>
+                          )}
+                          {l.remarks && (
+                            <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-900">
+                              💬 {l.remarks}
+                            </p>
+                          )}
+                          {!l.reason && !l.remarks && (
+                            <p className="text-[11px] text-slate-400">No additional remarks.</p>
+                          )}
+                        </div>
+                      )}
                     </div>
-                    {statusBadge(l.status)}
-                  </div>
-                ))}
+                  );
+                })}
 
                 {myAdvances.map((a) => (
                   <div
