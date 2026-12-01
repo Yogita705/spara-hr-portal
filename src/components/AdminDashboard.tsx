@@ -510,6 +510,35 @@ export default function AdminDashboard({
       .toUpperCase();
   };
 
+  const getApproverName = (item: any) => {
+    const directName =
+      item?.approver?.full_name ||
+      item?.reviewer?.full_name ||
+      item?.actioned_by_user?.full_name ||
+      item?.reviewed_by_user?.full_name ||
+      item?.approved_by_user?.full_name ||
+      item?.mdo_reviewer?.full_name ||
+      item?.boss_reviewer?.full_name ||
+      item?.settler?.full_name;
+    if (directName) return directName;
+
+    const actorId =
+      item?.approved_by ||
+      item?.reviewed_by ||
+      item?.actioned_by ||
+      item?.rejected_by ||
+      item?.settled_by ||
+      item?.boss_id ||
+      item?.mdo_id ||
+      item?.updated_by;
+    if (!actorId) return '';
+
+    if (actorId === currentUser.id) return currentUser.full_name;
+    const found = staffDirectory.find((s) => s.id === actorId);
+    if (found?.full_name) return found.full_name;
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(actorId)) ? '' : String(actorId);
+  };
+
   const statusBadge = (status: string) => {
     const map: Record<string, { label: string; style: string; dot: string }> = {
       approved: { label: 'APPROVED', style: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700', dot: 'bg-emerald-500' },
@@ -1551,6 +1580,11 @@ export default function AdminDashboard({
                           💬 Note: {l.remarks}
                         </p>
                       )}
+                      {l.status !== 'pending' && getApproverName(l) && (
+                        <p className="text-[11px] font-medium text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-200/70">
+                          {l.status === 'approved' ? '✓ Approved' : '✕ Rejected'} by <strong className="text-slate-900">{getApproverName(l)}</strong>
+                        </p>
+                      )}
 
                       {l.attachment_url && (
                         <div>
@@ -1780,6 +1814,11 @@ export default function AdminDashboard({
                           {/* Col 6: Status */}
                           <td className="px-4 py-3.5 text-center whitespace-nowrap">
                             {statusBadge(l.status)}
+                            {l.status !== 'pending' && getApproverName(l) && (
+                              <div className="mt-1 text-[10px] font-medium text-slate-500">
+                                by <strong className="text-slate-700">{getApproverName(l)}</strong>
+                              </div>
+                            )}
                           </td>
 
                           {/* Col 7: Actions */}
@@ -1936,7 +1975,14 @@ export default function AdminDashboard({
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 border-t sm:border-t-0 pt-2.5 sm:pt-0 shrink-0">
-                        {statusBadge(a.status)}
+                        <div className="flex flex-col items-start sm:items-end">
+                          {statusBadge(a.status)}
+                          {getApproverName(a) && (
+                            <span className="mt-0.5 text-[10px] text-slate-500">
+                              by <strong className="text-slate-700">{getApproverName(a)}</strong>
+                            </span>
+                          )}
+                        </div>
                         {a.status === 'pending_boss' && (currentUser.role === 'boss' || currentUser.role === 'hr_mdo') && (
                           <div className="flex items-center gap-1.5">
                             <button
@@ -2036,7 +2082,14 @@ export default function AdminDashboard({
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 border-t sm:border-t-0 pt-2.5 sm:pt-0 shrink-0">
-                        {statusBadge(s.status)}
+                        <div className="flex flex-col items-start sm:items-end">
+                          {statusBadge(s.status)}
+                          {getApproverName(s) && (
+                            <span className="mt-0.5 text-[10px] text-slate-500">
+                              by <strong className="text-slate-700">{getApproverName(s)}</strong>
+                            </span>
+                          )}
+                        </div>
                         {s.status === 'pending_mdo' && (currentUser.role === 'hr_mdo' || currentUser.role === 'boss') && (
                           <div className="flex items-center gap-1.5">
                             <button
@@ -2182,7 +2235,14 @@ export default function AdminDashboard({
                           {l.remarks && <p className="text-[11px] text-amber-800">Note: {l.remarks}</p>}
                         </div>
                         <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
-                          {statusBadge(l.status)}
+                          <div className="flex flex-col items-start sm:items-end">
+                            {statusBadge(l.status)}
+                            {getApproverName(l) && (
+                              <span className="mt-0.5 text-[10px] text-slate-500">
+                                by <strong className="text-slate-700">{getApproverName(l)}</strong>
+                              </span>
+                            )}
+                          </div>
                           {l.status === 'approved' && (currentUser.role === 'boss' || currentUser.role === 'hr_mdo') && (
                             <button
                               onClick={() => setActiveAction({ id: l.id, type: 'revoke', applicantName: l.applicant?.full_name })}
@@ -2212,7 +2272,14 @@ export default function AdminDashboard({
                             {(typeof a.reason === 'string' ? a.reason.replace(/^\[EMI:\s*[^\]]+\]\s*/i, '') : a.reason) || 'Salary Advance'}
                           </p>
                         </div>
-                        <div className="shrink-0">{statusBadge(a.status)}</div>
+                        <div className="flex flex-col items-start sm:items-end shrink-0">
+                          {statusBadge(a.status)}
+                          {getApproverName(a) && (
+                            <span className="mt-0.5 text-[10px] text-slate-500">
+                              by <strong className="text-slate-700">{getApproverName(a)}</strong>
+                            </span>
+                          )}
+                        </div>
                       </div>
                     )) : <div className="p-12 text-center text-xs text-slate-400">No advance history records.</div>
                   )}
@@ -2231,7 +2298,14 @@ export default function AdminDashboard({
                             By <strong className="text-slate-700">{s.applicant?.full_name}</strong> ({s.applicant?.emp_code}) {s.description && `• ${s.description}`}
                           </p>
                         </div>
-                        <div className="shrink-0">{statusBadge(s.status)}</div>
+                        <div className="flex flex-col items-start sm:items-end shrink-0">
+                          {statusBadge(s.status)}
+                          {getApproverName(s) && (
+                            <span className="mt-0.5 text-[10px] text-slate-500">
+                              by <strong className="text-slate-700">{getApproverName(s)}</strong>
+                            </span>
+                          )}
+                        </div>
                       </div>
                     )) : <div className="p-12 text-center text-xs text-slate-400">No store history records.</div>
                   )}

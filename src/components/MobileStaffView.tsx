@@ -62,6 +62,44 @@ export default function MobileStaffView({
     const [y, m, day] = d.slice(0, 10).split('-');
     return y && m && day ? `${day}/${m}/${y}` : d;
   };
+
+  const resolveEmpName = (id?: string | null) => {
+    if (!id) return '';
+    if (id === currentUser.id) return currentUser.full_name;
+    const found = allEmployees.find((e) => e.id === id);
+    if (found?.full_name) return found.full_name;
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(id)) ? '' : String(id);
+  };
+
+  const getApproverName = (item: any) => {
+    const directName =
+      item?.approver?.full_name ||
+      item?.reviewer?.full_name ||
+      item?.reviewed_by_user?.full_name ||
+      item?.approved_by_user?.full_name ||
+      item?.mdo_reviewer?.full_name ||
+      item?.boss_reviewer?.full_name ||
+      item?.settler?.full_name;
+    if (directName) return directName;
+
+    if (item?.reviewed_by) return resolveEmpName(item.reviewed_by);
+
+    if (item?.accounts_settled_by || item?.boss_approved_by) {
+      const bossName = resolveEmpName(item.boss_approved_by);
+      const accName = resolveEmpName(item.accounts_settled_by);
+      if (bossName && accName && bossName !== accName) return `${bossName} · Paid: ${accName}`;
+      return accName || bossName;
+    }
+
+    if (item?.store_completed_by || item?.mdo_reviewed_by) {
+      const mdoName = resolveEmpName(item.mdo_reviewed_by);
+      const storeName = resolveEmpName(item.store_completed_by);
+      if (mdoName && storeName && mdoName !== storeName) return `${mdoName} · Issued: ${storeName}`;
+      return storeName || mdoName;
+    }
+
+    return '';
+  };
   const [installPrompt, setInstallPrompt] = useState<any>(null);
 
   useEffect(() => {
@@ -589,13 +627,26 @@ export default function MobileStaffView({
                           </p>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
-                          {statusBadge(l.status)}
+                          <div className="flex flex-col items-end">
+                            {statusBadge(l.status)}
+                            {l.status !== 'pending' && getApproverName(l) && (
+                              <span className="mt-0.5 text-[10px] text-slate-500">
+                                by <strong className="text-slate-700">{getApproverName(l)}</strong>
+                              </span>
+                            )}
+                          </div>
                           <ChevronRight className={`h-4 w-4 text-slate-400 transition-transform ${isOpen ? 'rotate-90 text-slate-700' : ''}`} />
                         </div>
                       </button>
 
                       {isOpen && (
                         <div className="mt-2.5 space-y-1.5 border-t border-slate-100 pt-2.5 text-xs">
+                          {l.status !== 'pending' && getApproverName(l) && (
+                            <p className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px] font-medium text-slate-600">
+                              {l.status === 'approved' ? t('मंज़ूर किया:', 'Approved by:') : t('अस्वीकार किया:', 'Rejected by:')}{' '}
+                              <strong className="text-slate-900">{getApproverName(l)}</strong>
+                            </p>
+                          )}
                           {l.reason && (
                             <p className="text-slate-700 break-words">{l.reason}</p>
                           )}
@@ -604,7 +655,7 @@ export default function MobileStaffView({
                               💬 {l.remarks}
                             </p>
                           )}
-                          {!l.reason && !l.remarks && (
+                          {!l.reason && !l.remarks && l.status === 'pending' && (
                             <p className="text-[11px] text-slate-400">No additional remarks.</p>
                           )}
                         </div>
@@ -613,7 +664,7 @@ export default function MobileStaffView({
                   );
                 })}
 
-                {myAdvances.map((a) => (
+{myAdvances.map((a) => (
                   <div
                     key={a.id}
                     className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs"
@@ -624,11 +675,18 @@ export default function MobileStaffView({
                       </p>
                       <p className="mt-0.5 truncate text-[11px] text-slate-500">{a.reason}</p>
                     </div>
-                    {statusBadge(a.status)}
+                    <div className="flex flex-col items-end shrink-0">
+                      {statusBadge(a.status)}
+                      {getApproverName(a) && (
+                        <span className="mt-0.5 text-[10px] text-slate-500">
+                          by <strong className="text-slate-700">{getApproverName(a)}</strong>
+                        </span>
+                      )}
+                    </div>
                   </div>
                 ))}
 
-                {myStoreRequests.map((s) => (
+{myStoreRequests.map((s) => (
                   <div
                     key={s.id}
                     className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs"
@@ -639,7 +697,14 @@ export default function MobileStaffView({
                         {s.category.replace('_', ' ')}
                       </p>
                     </div>
-                    {statusBadge(s.status)}
+                    <div className="flex flex-col items-end shrink-0">
+                      {statusBadge(s.status)}
+                      {getApproverName(s) && (
+                        <span className="mt-0.5 text-[10px] text-slate-500">
+                          by <strong className="text-slate-700">{getApproverName(s)}</strong>
+                        </span>
+                      )}
+                    </div>
                   </div>
                 ))}
 

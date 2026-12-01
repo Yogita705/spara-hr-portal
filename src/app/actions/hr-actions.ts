@@ -48,7 +48,7 @@ export async function reviewLeaveAction(
   decision: 'approved' | 'rejected',
   remarks?: string
 ) {
-  const { data: reviewer } = await supabaseAdmin.from('employees').select('role').eq('id', reviewerId).single();
+  const { data: reviewer } = await supabaseAdmin.from('employees').select('role, full_name').eq('id', reviewerId).single();
   if (!reviewer || !['hr_mdo', 'boss'].includes(reviewer.role)) {
     return { error: 'Only MDO or Boss can approve/reject leaves.' };
   }
@@ -92,8 +92,8 @@ export async function reviewLeaveAction(
     user_id: leave.user_id,
     title: decision === 'approved' ? '✅ Leave Manzoor Ho Gayi Hai' : '❌ Leave Mana Kar Di Gayi Hai',
     message: decision === 'approved' 
-      ? `Aapki ${leave.days_count || 1} din ki leave approve ho gayi hai. Quota update ho gaya hai.` 
-      : `Aapki leave ki request mana kar di gayi hai.${remarks ? ` Wajah: "${remarks}"` : ' Kripya HR/MDO se milein.'}`,
+      ? `${reviewer.full_name} ne aapki ${leave.days_count || 1} din ki leave approve kar di hai. Quota update ho gaya hai.` 
+      : `${reviewer.full_name} dwara aapki leave ki request mana kar di gayi hai.${remarks ? ` Wajah: "${remarks}"` : ' Kripya HR/MDO se milein.'}`,
   });
 
   revalidatePath('/dashboard');
