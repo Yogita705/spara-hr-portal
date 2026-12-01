@@ -286,7 +286,7 @@ export default function AdminDashboard({
       playVoiceAlert('leave', latest?.applicant?.full_name);
       setLiveToast({
         type: 'leave',
-        title: 'LEAVE CONCURRENCE • PENDING AUDIT',
+        title: 'NEW LEAVE REQUEST',
         desc: `${latest?.applicant?.full_name || 'Staff'} (${latest?.applicant?.emp_code || 'EMP'}) scheduled ${latest?.type?.replace('_', ' ')} (${latest?.days_count || 1}d) starting ${latest?.start_date}.`,
         targetTab: 'leaves',
       });
@@ -302,7 +302,7 @@ export default function AdminDashboard({
       playVoiceAlert('advance', `rupees ${Number(latest?.amount || 0).toLocaleString('en-IN')}`);
       setLiveToast({
         type: 'advance',
-        title: 'DISBURSEMENT INDENT • EXECUTIVE REVIEW',
+        title: 'NEW SALARY ADVANCE REQUEST',
         desc: `${latest?.applicant?.full_name || 'Staff'} (${latest?.applicant?.emp_code || 'EMP'}) filed advance ₹${Number(latest?.amount || 0).toLocaleString('en-IN')}. Guarantor pipeline active.`,
         targetTab: 'advances',
       });
