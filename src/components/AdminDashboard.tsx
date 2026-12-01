@@ -2584,13 +2584,26 @@ export default function AdminDashboard({
                                 </p>
                               </div>
                               <div className="flex items-center gap-1.5 shrink-0">
-                                {statusBadge(l.status)}
+                                <div className="flex flex-col items-end">
+                                  {statusBadge(l.status)}
+                                  {l.status !== 'pending' && getApproverName(l) && (
+                                    <span className="mt-0.5 text-[10px] text-slate-500">
+                                      by <strong className="text-slate-700">{getApproverName(l)}</strong>
+                                    </span>
+                                  )}
+                                </div>
                                 <ChevronRight className={`h-4 w-4 text-slate-400 transition-transform ${isOpen ? 'rotate-90 text-slate-700' : ''}`} />
                               </div>
                             </button>
 
-                            {isOpen && (l.reason || l.remarks) && (
+                            {isOpen && (l.reason || l.remarks || (l.status !== 'pending' && getApproverName(l))) && (
                               <div className="mt-2.5 space-y-1.5 border-t border-slate-100 pt-2.5 text-xs">
+                                {l.status !== 'pending' && getApproverName(l) && (
+                                  <p className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px] font-medium text-slate-600">
+                                    {l.status === 'approved' ? 'Approved by:' : 'Rejected by:'}{' '}
+                                    <strong className="text-slate-900">{getApproverName(l)}</strong>
+                                  </p>
+                                )}
                                 {l.reason && <p className="text-slate-700">{formatReason(l.reason)}</p>}
                                 {l.remarks && (
                                   <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-900">
@@ -2617,7 +2630,14 @@ export default function AdminDashboard({
                               </p>
                               <p className="mt-0.5 truncate text-[11px] text-slate-500">{a.reason}</p>
                             </div>
-                            {statusBadge(a.status)}
+                            <div className="flex flex-col items-end shrink-0">
+                              {statusBadge(a.status)}
+                              {getApproverName(a) && (
+                                <span className="mt-0.5 text-[10px] text-slate-500">
+                                  by <strong className="text-slate-700">{getApproverName(a)}</strong>
+                                </span>
+                              )}
+                            </div>
                           </div>
                         ))}
 
@@ -2633,7 +2653,14 @@ export default function AdminDashboard({
                               {s.category?.replace('_', ' ')}
                             </p>
                           </div>
-                          {statusBadge(s.status)}
+                          <div className="flex flex-col items-end shrink-0">
+                            {statusBadge(s.status)}
+                            {getApproverName(s) && (
+                              <span className="mt-0.5 text-[10px] text-slate-500">
+                                by <strong className="text-slate-700">{getApproverName(s)}</strong>
+                              </span>
+                            )}
+                          </div>
                         </div>
                       ))}
 

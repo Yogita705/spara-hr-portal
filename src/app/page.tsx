@@ -23,6 +23,7 @@ export default async function HomePage() {
 
   const [
     { data: employees },
+    { data: allEmpNames },
     { data: activeLocks },
     { data: myLeaves },
     { data: myAdvances },
@@ -31,6 +32,7 @@ export default async function HomePage() {
     { data: notifications },
   ] = await Promise.all([
     supabaseAdmin.from('employees').select('id, full_name, emp_code, department').eq('is_active', true).order('full_name'),
+    supabaseAdmin.from('employees').select('id, full_name'),
     supabaseAdmin.from('advance_guarantors').select('guarantor_user_id').eq('is_active_lock', true),
     supabaseAdmin.from('leave_requests').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
     supabaseAdmin.from('advance_requests').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
@@ -44,6 +46,35 @@ export default async function HomePage() {
     supabaseAdmin.from('notifications').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(20),
   ]);
 
+  const empNameMap = new Map((allEmpNames || []).map((e) => [e.id, e.full_name]));
+
+  const enrichedLeaves = (myLeaves || []).map((l) => ({
+    ...l,
+    approver: l.reviewed_by ? { full_name: empNameMap.get(l.reviewed_by) || '' } : null,
+  }));
+
+  const enrichedAdvances = (myAdvances || []).map((a) => {
+    const bossName = a.boss_approved_by ? empNameMap.get(a.boss_approved_by) || '' : '';
+    const accName = a.accounts_settled_by ? empNameMap.get(a.accounts_settled_by) || '' : '';
+    const combined =
+      bossName && accName && bossName !== accName ? `${bossName} · Paid: ${accName}` : accName || bossName;
+    return {
+      ...a,
+      approver: combined ? { full_name: combined } : null,
+    };
+  });
+
+  const enrichedStore = (myStoreRequests || []).map((s) => {
+    const mdoName = s.mdo_reviewed_by ? empNameMap.get(s.mdo_reviewed_by) || '' : '';
+    const storeName = s.store_completed_by ? empNameMap.get(s.store_completed_by) || '' : '';
+    const combined =
+      mdoName && storeName && mdoName !== storeName ? `${mdoName} · Issued: ${storeName}` : storeName || mdoName;
+    return {
+      ...s,
+      approver: combined ? { full_name: combined } : null,
+    };
+  });
+
   const lockedSet = new Set((activeLocks || []).map((l) => l.guarantor_user_id));
   const formattedEmployees = (employees || []).map((e) => ({
     ...e,
@@ -54,9 +85,9 @@ export default async function HomePage() {
     <MobileStaffView
       currentUser={currentUser}
       allEmployees={formattedEmployees}
-      myLeaves={myLeaves || []}
-      myAdvances={myAdvances || []}
-      myStoreRequests={myStoreRequests || []}
+      myLeaves={enrichedLeaves}
+      myAdvances={enrichedAdvances}
+      myStoreRequests={enrichedStore}
       guarantorRequests={guarantorRequests || []}
       notifications={notifications || []}
     />
