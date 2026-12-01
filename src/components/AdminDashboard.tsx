@@ -1461,15 +1461,37 @@ export default function AdminDashboard({
                     {isMyAttachmentRequired && (
                       <div className="rounded-xl border border-dashed border-amber-300 bg-amber-50/70 p-3 text-xs">
                         <p className="font-semibold text-amber-900">
-                          {isMyMarriage ? '⚠️ Upload Wedding Card' : '⚠️ Upload Doctor Slip'}
+                          {isMyMarriage ? '⚠️ Attach Wedding Card (Take photo or upload)' : '⚠️ Attach Doctor Slip (Take photo or upload)'}
                         </p>
-                        <div className="mt-2 flex items-center gap-2">
-                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-[11px] font-semibold text-white shadow-2xs active:scale-95">
-                            📷 Upload File
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          {/* Option 1: Live Camera Click */}
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white shadow-2xs transition active:scale-95">
+                            📸 Take Photo
+                            <input
+                              type="file"
+                              accept="image/*"
+                              capture="environment"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) {
+                                  setLeaveAttachmentName(file.name || 'camera_photo.jpg');
+                                  const reader = new FileReader();
+                                  reader.onload = (uploadEvent) => {
+                                    setLeaveAttachment(uploadEvent.target?.result as string);
+                                  };
+                                  reader.readAsDataURL(file);
+                                }
+                              }}
+                            />
+                          </label>
+
+                          {/* Option 2: Gallery / PDF Upload */}
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-[11px] font-semibold text-white shadow-2xs transition active:scale-95">
+                            📁 Choose File
                             <input
                               type="file"
                               accept="image/*,application/pdf"
-                              capture="environment"
                               className="hidden"
                               onChange={(e) => {
                                 const file = e.target.files?.[0];
@@ -1484,6 +1506,7 @@ export default function AdminDashboard({
                               }}
                             />
                           </label>
+
                           {leaveAttachmentName && (
                             <span className="max-w-[150px] truncate text-[11px] font-semibold text-emerald-700">
                               ✓ {leaveAttachmentName}

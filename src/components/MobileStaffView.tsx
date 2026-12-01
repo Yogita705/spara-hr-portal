@@ -787,16 +787,38 @@ export default function MobileStaffView({
                 <div className="rounded-xl border border-dashed border-amber-300 bg-amber-50/70 p-3 text-xs">
                   <p className="font-semibold text-amber-900">
                     {isMarriage
-                      ? t('⚠️ शादी का कार्ड अपलोड करें', '⚠️ Upload Wedding Card')
-                      : t('⚠️ डॉक्टर की पर्ची अपलोड करें', '⚠️ Upload Doctor Slip')}
+                      ? t('⚠️ शादी का कार्ड लगाएं (फोटो खींचें या अपलोड करें)', '⚠️ Attach Wedding Card (Take photo or upload)')
+                      : t('⚠️ डॉक्टर की पर्ची लगाएं (फोटो खींचें या अपलोड करें)', '⚠️ Attach Doctor Slip (Take photo or upload)')}
                   </p>
-                  <div className="mt-2 flex items-center gap-2">
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-[11px] font-semibold text-white shadow-2xs active:scale-95">
-                      📷 {t('फोटो / फाइल चुनें', 'Upload File')}
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    {/* Option 1: Live Camera Click */}
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white shadow-2xs transition active:scale-95">
+                      📸 {t('कैमरा से फोटो खींचें', 'Take Photo')}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            setAttachmentName(file.name || 'camera_photo.jpg');
+                            const reader = new FileReader();
+                            reader.onload = (uploadEvent) => {
+                              setAttachment(uploadEvent.target?.result as string);
+                            };
+                            reader.readAsDataURL(file);
+                          }
+                        }}
+                      />
+                    </label>
+
+                    {/* Option 2: Gallery / PDF Upload */}
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-[11px] font-semibold text-white shadow-2xs transition active:scale-95">
+                      📁 {t('गैलरी / फाइल', 'Choose File')}
                       <input
                         type="file"
                         accept="image/*,application/pdf"
-                        capture="environment"
                         className="hidden"
                         onChange={(e) => {
                           const file = e.target.files?.[0];
@@ -811,6 +833,7 @@ export default function MobileStaffView({
                         }}
                       />
                     </label>
+
                     {attachmentName && (
                       <span className="max-w-[150px] truncate text-[11px] font-semibold text-emerald-700">
                         ✓ {attachmentName}
