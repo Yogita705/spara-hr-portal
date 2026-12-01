@@ -16,6 +16,11 @@ export default async function HomePage() {
 
   if (!currentUser) redirect('/login');
 
+  // 👉 YEH LINE ADD KAREIN: Agar staff nahi hai, toh seedha Dashboard par bhejo
+  if (currentUser.role !== 'staff') {
+    redirect('/dashboard');
+  }
+
   const [
     { data: employees },
     { data: activeLocks },
