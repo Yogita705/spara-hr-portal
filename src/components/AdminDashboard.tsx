@@ -1137,26 +1137,19 @@ export default function AdminDashboard({
           {/* ================= TAB: PERSONAL DESK (SENIOR AUTHORITY HUB) ================= */}
           {tab === 'my' && !isChanniSir && (
             <div className="space-y-4">
-              {/* Compact Quota Banner Strip */}
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:px-5 sm:py-3.5 shadow-2xs">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 border border-emerald-500/20">
-                    <UserCheck className="h-4.5 w-4.5" />
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="text-xs sm:text-sm font-bold text-slate-900 tracking-tight">Personal Desk</h2>
-                    <p className="text-[11px] text-slate-500 truncate">Apply for leaves, advance payout or requisition items</p>
-                  </div>
+              {/* Ultra-Slim Space-Saving Micro Header */}
+              <div className="flex items-center justify-between rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 shadow-2xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+                  <span className="text-xs font-bold text-slate-900 tracking-tight">Personal Desk</span>
+                  <span className="hidden sm:inline font-mono text-[10px] text-slate-400">· Leaves, Advances & Store</span>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <div className="rounded-xl bg-emerald-50 border border-emerald-200/80 px-3 py-1.5 text-right">
-                    <span className="block font-mono text-[9px] font-bold uppercase tracking-wider text-emerald-600">Leaves Left</span>
-                    <span className="font-mono text-xs sm:text-sm font-black text-emerald-900">
-                      {Math.max(0, Number(currentUser.annual_leave_quota) - Number(currentUser.leaves_used))}
-                      <span className="text-[10px] font-normal text-slate-400">/{currentUser.annual_leave_quota}d</span>
-                    </span>
-                  </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="font-mono text-[10px] font-bold uppercase text-slate-400">Leaves:</span>
+                  <span className="rounded-md border border-emerald-500/20 bg-emerald-50 px-2 py-0.5 font-mono text-xs font-bold text-emerald-800">
+                    {Math.max(0, Number(currentUser.annual_leave_quota) - Number(currentUser.leaves_used))}/{currentUser.annual_leave_quota}d
+                  </span>
                 </div>
               </div>
 
