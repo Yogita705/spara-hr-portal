@@ -94,7 +94,7 @@ export default function AdminDashboard({
   const [mobileOpen, setMobileOpen] = useState(false);  // Mobile hide/show
 
   // Active dialog popup state
-  const [activeAction, setActiveAction] = useState<{ id: string; type: 'remark' | 'reject' | 'revoke'; applicantName: string } | null>(null);
+  const [activeAction, setActiveAction] = useState<{ id: string; type: 'remark' | 'reject' | 'revoke' | 'approve'; applicantName: string; module?: 'leave' | 'advance' | 'store'; detail?: string } | null>(null);
   const [actionInput, setActionInput] = useState('');
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const router = useRouter();
@@ -1131,7 +1131,7 @@ export default function AdminDashboard({
                               </button>
                               <button
                                 disabled={busyId === l.id}
-                                onClick={() => runRowAction(l.id, () => reviewLeaveAction(l.id, currentUser.id, 'approved'), `Leave approved for ${l.applicant?.full_name}.`)}
+                                onClick={() => setActiveAction({ id: l.id, type: 'approve', applicantName: l.applicant?.full_name, module: 'leave', detail: `${formatDate(l.start_date)} (${formatLeaveDuration(l)})` })}
                                 className="rounded-md bg-slate-900 px-3 py-1 text-[11px] font-medium text-white hover:bg-slate-800 disabled:opacity-50 transition"
                               >
                                 {busyId === l.id ? 'Saving...' : 'Approve'}
@@ -1399,7 +1399,7 @@ export default function AdminDashboard({
                           </button>
                           <button
                             disabled={busyId === l.id}
-                            onClick={() => runRowAction(l.id, () => reviewLeaveAction(l.id, currentUser.id, 'approved'), `Leave approved for ${l.applicant?.full_name}.`)}
+                            onClick={() => setActiveAction({ id: l.id, type: 'approve', applicantName: l.applicant?.full_name, module: 'leave', detail: `${formatDate(l.start_date)} (${formatLeaveDuration(l)})` })}
                             className="flex min-h-[40px] items-center justify-center gap-1 rounded-lg bg-emerald-600 py-2 text-xs font-bold text-white shadow-2xs active:scale-95 disabled:opacity-50"
                           >
                             <Check className="h-3.5 w-3.5" />
@@ -1594,7 +1594,7 @@ export default function AdminDashboard({
 
                                 <button
                                   disabled={busyId === l.id}
-                                  onClick={() => runRowAction(l.id, () => reviewLeaveAction(l.id, currentUser.id, 'approved'), `Leave approved for ${l.applicant?.full_name}.`)}
+                                  onClick={() => setActiveAction({ id: l.id, type: 'approve', applicantName: l.applicant?.full_name, module: 'leave', detail: `${formatDate(l.start_date)} (${formatLeaveDuration(l)})` })}
                                   className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700 transition active:scale-95 disabled:opacity-50"
                                 >
                                   <Check className="h-3.5 w-3.5" />
@@ -1723,7 +1723,7 @@ export default function AdminDashboard({
                           <div className="flex items-center gap-1.5">
                             <button
                               disabled={isBusy}
-                              onClick={() => runRowAction(a.id, () => bossReviewAdvanceAction(a.id, currentUser.id, true), `Advance approved for ${a.applicant?.full_name}.`)}
+                              onClick={() => setActiveAction({ id: a.id, type: 'approve', applicantName: a.applicant?.full_name, module: 'advance', detail: `₹${Number(a.amount).toLocaleString('en-IN')}` })}
                               className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700 disabled:opacity-50"
                               title={currentUser.role === 'boss' ? 'Sanction Payout (Channi Sir Authority)' : 'Emergency HR Acknowledge/Pass'}
                             >
@@ -1823,7 +1823,7 @@ export default function AdminDashboard({
                           <div className="flex items-center gap-1.5">
                             <button
                               disabled={isBusy}
-                              onClick={() => runRowAction(s.id, () => updateStoreStatusAction(s.id, currentUser.id, 'approved_to_store'), `Dispatched "${s.title}" to Store.`)}
+                              onClick={() => setActiveAction({ id: s.id, type: 'approve', applicantName: s.applicant?.full_name, module: 'store', detail: s.title })}
                               className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 shadow-2xs disabled:opacity-50"
                             >
                               {isBusy ? 'Saving...' : 'Approve → Store'}
@@ -2915,15 +2915,19 @@ export default function AdminDashboard({
             {/* Header */}
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">
-                <div
+              <div
                   className={`flex h-10 w-10 items-center justify-center rounded-xl ${
                     activeAction.type === 'remark'
                       ? 'bg-amber-100 text-amber-800'
+                      : activeAction.type === 'approve'
+                      ? 'bg-emerald-100 text-emerald-800'
                       : 'bg-rose-100 text-rose-800'
                   }`}
                 >
                   {activeAction.type === 'remark' ? (
                     <MessageSquareText className="h-5 w-5" />
+                  ) : activeAction.type === 'approve' ? (
+                    <Check className="h-5 w-5" />
                   ) : activeAction.type === 'reject' ? (
                     <AlertTriangle className="h-5 w-5" />
                   ) : (
@@ -2934,6 +2938,8 @@ export default function AdminDashboard({
                   <h3 className="text-sm font-bold text-slate-900">
                     {activeAction.type === 'remark'
                       ? 'Send Note to Employee'
+                      : activeAction.type === 'approve'
+                      ? 'Confirm Approval'
                       : activeAction.type === 'reject'
                       ? 'Reject Leave Application'
                       : 'Revoke Leave Approval'}
@@ -2949,8 +2955,19 @@ export default function AdminDashboard({
               </button>
             </div>
 
-            {/* Revoke Confirmation Content */}
-            {activeAction.type === 'revoke' ? (
+            {/* Approve / Revoke Confirmation Content */}
+            {activeAction.type === 'approve' ? (
+              <div className="mt-4">
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-slate-700">
+                  <p className="font-bold text-emerald-900">Are you sure you want to approve?</p>
+                  <p className="mt-1">
+                    You are approving the {activeAction.module || 'leave'} request for{' '}
+                    <strong>{activeAction.applicantName}</strong>
+                    {activeAction.detail ? ` (${activeAction.detail})` : ''}.
+                  </p>
+                </div>
+              </div>
+            ) : activeAction.type === 'revoke' ? (
               <div className="mt-4 space-y-3">
                 <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5 text-xs text-slate-700">
                   <p className="font-bold text-rose-900">Confirmation Required</p>
@@ -3054,6 +3071,34 @@ export default function AdminDashboard({
                   className="rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-bold text-white shadow-2xs hover:bg-rose-700 disabled:opacity-50"
                 >
                   {busyId === activeAction.id ? 'Rejecting...' : 'Confirm Rejection'}
+                </button>
+              )}
+
+{activeAction.type === 'approve' && (
+                <button
+                  disabled={busyId === activeAction.id}
+                  onClick={async () => {
+                    const mod = activeAction.module || 'leave';
+                    const ok = await runRowAction(
+                      activeAction.id,
+                      () =>
+                        mod === 'advance'
+                          ? bossReviewAdvanceAction(activeAction.id, currentUser.id, true)
+                          : mod === 'store'
+                          ? updateStoreStatusAction(activeAction.id, currentUser.id, 'approved_to_store')
+                          : reviewLeaveAction(activeAction.id, currentUser.id, 'approved'),
+                      mod === 'advance'
+                        ? `Advance approved for ${activeAction.applicantName}.`
+                        : mod === 'store'
+                        ? `Dispatched "${activeAction.detail || 'item'}" to Store.`
+                        : `Leave approved for ${activeAction.applicantName}.`
+                    );
+                    if (ok) setActiveAction(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  <span>{busyId === activeAction.id ? 'Approving...' : 'Yes, Approve'}</span>
                 </button>
               )}
 
