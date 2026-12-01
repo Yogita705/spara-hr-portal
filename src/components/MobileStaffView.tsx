@@ -306,20 +306,22 @@ export default function MobileStaffView({
   return (
     <div className="mx-auto min-h-screen max-w-md bg-slate-50 pb-16 text-slate-900">
       {/* Header */}
-      <div className="bg-slate-900 px-4 py-4 text-white">
+      <div className="bg-[#090D16] border-b border-zinc-800/80 px-4 pt-4 pb-3 text-white">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-mono text-slate-400 truncate">SPARA • {currentUser.emp_code}</p>
-            <h1 className="text-base font-extrabold truncate text-white">{currentUser.full_name}</h1>
+            <div className="flex items-center gap-1.5">
+              <span className="inline-block h-2 w-2 rounded-full bg-emerald-400" />
+              <p className="text-[10px] font-mono tracking-wider text-zinc-400 uppercase">SPARA // {currentUser.emp_code}</p>
+            </div>
+            <h1 className="text-sm font-bold tracking-tight truncate text-white">{currentUser.full_name}</h1>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            {/* Clean compact language toggle */}
+          <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
               onClick={() => setLang(lang === 'hi' ? 'en' : 'hi')}
-              className="flex items-center gap-1 rounded-xl border border-amber-400/40 bg-slate-800 px-2.5 py-2 text-xs font-extrabold text-amber-300 shadow-xs active:scale-95"
+              className="flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900/90 px-2 py-1.5 font-mono text-[11px] font-semibold text-zinc-300 active:scale-95"
             >
-              🌐 {lang === 'hi' ? 'Eng' : 'हिंदी'}
+              {lang === 'hi' ? 'EN' : 'हिं'}
             </button>
 
             <button
@@ -327,35 +329,37 @@ export default function MobileStaffView({
                 setActiveTab('alerts');
                 if (unreadCount > 0) await markNotificationsReadAction(currentUser.id);
               }}
-              className="relative rounded-xl bg-slate-800 p-2.5 text-slate-200"
+              className="relative rounded-lg border border-zinc-800 bg-zinc-900/90 p-1.5 text-zinc-300 active:scale-95"
             >
-              <Bell className="h-5 w-5" />
+              <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white">
+                <span className="absolute -right-0.5 -top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-rose-500 font-mono text-[8px] font-bold text-white">
                   {unreadCount}
                 </span>
               )}
             </button>
-            <button onClick={() => logoutAction()} className="rounded-xl bg-slate-800 p-2.5 text-slate-200" title="Logout">
-              <LogOut className="h-5 w-5" />
+            <button onClick={() => logoutAction()} className="rounded-lg border border-zinc-800 bg-zinc-900/90 p-1.5 text-zinc-400 hover:text-rose-400 active:scale-95" title="Logout">
+              <LogOut className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        <div className="mt-4 flex items-center justify-between rounded-2xl bg-slate-800 p-3.5">
+        {/* Telemetry Balance Strip */}
+        <div className="mt-3 flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/60 p-2.5 backdrop-blur-md">
           <div>
-            <p className="text-xs text-slate-400">Annual Leaves Left</p>
-            <p className="text-2xl font-extrabold text-emerald-400">
-              {remainingLeaves} <span className="text-sm font-normal text-slate-300">/ {currentUser.annual_leave_quota}</span>
+            <p className="text-[10px] font-mono tracking-wider uppercase text-zinc-400">Available Quota</p>
+            <p className="font-mono text-lg font-bold text-emerald-400">
+              {remainingLeaves} <span className="text-xs text-zinc-500 font-normal">/ {currentUser.annual_leave_quota}d</span>
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            {activeTab !== 'home' && (
-              <button onClick={() => setActiveTab('home')} className="rounded-xl bg-slate-700 px-3 py-2 text-xs font-bold">
-                ← Home
-              </button>
-            )}
-          </div>
+          {activeTab !== 'home' && (
+            <button 
+              onClick={() => setActiveTab('home')} 
+              className="rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-[11px] font-semibold text-zinc-200 active:scale-95"
+            >
+              ← Desk
+            </button>
+          )}
         </div>
       </div>
 
@@ -426,40 +430,46 @@ export default function MobileStaffView({
             <div className="grid grid-cols-3 gap-2">
               <button
                 onClick={() => setActiveTab('leave')}
-                className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-3 text-center shadow-sm active:scale-95"
+                className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-3 text-center shadow-2xs hover:border-slate-300 active:scale-95 transition"
               >
-                <span className="text-2xl">📅</span>
-                <span className="mt-1 text-xs font-black text-slate-900 leading-tight">
-                  {t('छुट्टी मांगें', 'Apply Leave')}
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-50 text-sky-600 mb-1">
+                  <Calendar className="h-4 w-4" />
+                </div>
+                <span className="text-xs font-bold text-slate-900 leading-tight">
+                  {t('छुट्टी मांगें', 'Leave')}
                 </span>
-                <span className="text-[10px] text-slate-400 font-medium">
-                  {t('Leave Form', 'Time Off')}
+                <span className="text-[10px] font-mono text-slate-400">
+                  {t('अनुमति', 'Time-off')}
                 </span>
               </button>
 
               <button
                 onClick={() => setActiveTab('advance')}
-                className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-3 text-center shadow-sm active:scale-95"
+                className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-3 text-center shadow-2xs hover:border-slate-300 active:scale-95 transition"
               >
-                <span className="text-2xl">💰</span>
-                <span className="mt-1 text-xs font-black text-slate-900 leading-tight">
-                  {t('एडवांस पैसा', 'Salary Advance')}
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 mb-1">
+                  <IndianRupee className="h-4 w-4" />
+                </div>
+                <span className="text-xs font-bold text-slate-900 leading-tight">
+                  {t('एडवांस पैसा', 'Advance')}
                 </span>
-                <span className="text-[10px] text-slate-400 font-medium">
-                  {t('उधार / EMI', 'Short Loan')}
+                <span className="text-[10px] font-mono text-slate-400">
+                  {t('EMI लोन', 'Installment')}
                 </span>
               </button>
 
               <button
                 onClick={() => setActiveTab('store')}
-                className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-3 text-center shadow-sm active:scale-95"
+                className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-3 text-center shadow-2xs hover:border-slate-300 active:scale-95 transition"
               >
-                <span className="text-2xl">📦</span>
-                <span className="mt-1 text-xs font-black text-slate-900 leading-tight">
-                  {t('सामान / वर्दी', 'Store Requests')}
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-purple-50 text-purple-600 mb-1">
+                  <Package className="h-4 w-4" />
+                </div>
+                <span className="text-xs font-bold text-slate-900 leading-tight">
+                  {t('सामान / वर्दी', 'Store')}
                 </span>
-                <span className="text-[10px] text-slate-400 font-medium">
-                  {t('वर्दी, डायरी, रिपेयर', 'Uniform & IT')}
+                <span className="text-[10px] font-mono text-slate-400">
+                  {t('सप्लाई / IT', 'Indent')}
                 </span>
               </button>
             </div>
@@ -550,7 +560,7 @@ export default function MobileStaffView({
             <h2 className="text-base font-black text-slate-900">{t('छुट्टी मांगें', 'Apply Leave')}</h2>
             
             {/* Leave Type Toggle */}
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-0.5">
               {[
                 { key: 'full_day', label: t('पूरा दिन', 'Full Day') },
                 { key: 'half_day', label: t('आधा दिन', 'Half Day') },
@@ -560,8 +570,8 @@ export default function MobileStaffView({
                   key={item.key}
                   type="button"
                   onClick={() => setLeaveType(item.key as any)}
-                  className={`rounded-xl py-2.5 text-xs font-bold transition ${
-                    leaveType === item.key ? 'bg-blue-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700'
+                  className={`rounded-md py-1.5 text-xs font-semibold transition ${
+                    leaveType === item.key ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   {item.label}

@@ -31,6 +31,7 @@ import {
   updateStoreStatusAction,
   updateEmployeeRoleAction,
   applyLeaveAction,
+  applyAdvanceAction,
   createStoreRequestAction,
   respondGuarantorAction,
 } from '@/app/actions/hr-actions';
@@ -164,12 +165,31 @@ export default function AdminDashboard({
     }
   }, []);
 
-  // Personal leave/store state
+  // Personal Request Hub state
+  const [myReqType, setMyReqType] = useState<'leave' | 'advance' | 'store'>('leave');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Leave Form
   const [leaveType, setLeaveType] = useState<'full_day' | 'half_day' | 'short_leave'>('full_day');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [startTime, setStartTime] = useState('');
+  const [endTime, setEndTime] = useState('');
   const [leaveReason, setLeaveReason] = useState('');
+  const [leaveAttachment, setLeaveAttachment] = useState('');
+
+  // Advance Form
+  const [advanceAmount, setAdvanceAmount] = useState('');
+  const [advanceEmi, setAdvanceEmi] = useState(3);
+  const [advanceReason, setAdvanceReason] = useState('');
+  const [guarantor1, setGuarantor1] = useState('');
+  const [guarantor2, setGuarantor2] = useState('');
+  const [guarantor3, setGuarantor3] = useState('');
+  const [guarantor4, setGuarantor4] = useState('');
+
+  // Store Form
   const [storeTitle, setStoreTitle] = useState('');
+  const [storeDesc, setStoreDesc] = useState('');
   const [storeCat, setStoreCat] = useState<'uniform' | 'stationery' | 'laptop_repair' | 'tools_other'>('stationery');
 
   const isAccounts = currentUser.role === 'accounts';
@@ -300,22 +320,22 @@ export default function AdminDashboard({
 
     if (isApproved) {
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-emerald-600">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 ring-2 ring-emerald-500/20" />
           APPROVED
         </span>
       );
     }
     if (isRejected) {
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-700">
-          <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-rose-500/20 bg-rose-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-rose-600">
+          <span className="h-1.5 w-1.5 rounded-full bg-rose-500 ring-2 ring-rose-500/20" />
           REJECTED
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-700">
+      <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-amber-700">
         <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
         PENDING
       </span>
@@ -323,31 +343,31 @@ export default function AdminDashboard({
   };
 
   return (
-    <div className="flex min-h-screen bg-slate-100/70 text-slate-900 font-sans antialiased">
+    <div className="flex min-h-screen bg-[#F8FAFC] text-slate-900 font-sans antialiased selection:bg-slate-900 selection:text-white">
       {/* Mobile Dark Backdrop */}
       {mobileOpen && (
         <div
           onClick={() => setMobileOpen(false)}
-          className="fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-xs md:hidden"
+          className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-sm md:hidden transition-opacity"
         />
       )}
 
       {/* ================= 1. COLLAPSIBLE NAVIGATION SIDEBAR ================= */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col justify-between border-r border-slate-800 bg-slate-950 text-slate-300 transition-transform duration-300 ease-in-out ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col justify-between border-r border-zinc-800/80 bg-[#090D16] text-zinc-300 transition-all duration-300 ease-in-out ${
           sidebarOpen ? 'md:translate-x-0' : 'md:-translate-x-full'
-        } ${mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}
+        } ${mobileOpen ? 'translate-x-0 shadow-2xl ring-1 ring-white/10' : '-translate-x-full'}`}
       >
         <div>
-          {/* Brand Header with Toggle Close Button */}
-          <div className="flex h-16 items-center justify-between border-b border-slate-800/80 px-5">
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500 font-black text-slate-950 shadow-xs">
+          {/* Brand Header with subtle glow */}
+          <div className="flex h-14 items-center justify-between border-b border-zinc-800/70 px-4">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-400 to-teal-500 font-mono font-bold text-slate-950 shadow-[0_0_15px_rgba(52,211,153,0.3)] text-xs">
                 S
               </div>
               <div>
-                <div className="text-xs font-black tracking-widest text-emerald-400 uppercase">SPARA CORP</div>
-                <div className="text-[11px] font-medium text-slate-400">Enterprise Operations</div>
+                <div className="text-[11px] font-mono font-bold tracking-wider text-zinc-200 uppercase">SPARA // OPS</div>
+                <div className="text-[10px] font-medium text-zinc-500">v2.4 Kernel Portal</div>
               </div>
             </div>
             <button
@@ -374,18 +394,18 @@ export default function AdminDashboard({
             {canSeeLeaves && (
               <button
                 onClick={() => { setTab('leaves'); setMobileOpen(false); }}
-                className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold transition ${
+                className={`group flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
                   tab === 'leaves'
-                    ? 'bg-slate-800/90 font-bold text-white shadow-xs'
-                    : 'text-slate-400 hover:bg-slate-900 hover:text-white'
+                    ? 'bg-zinc-800/90 font-semibold text-white ring-1 ring-white/10 shadow-xs'
+                    : 'text-zinc-400 hover:bg-zinc-900/60 hover:text-zinc-200'
                 }`}
               >
                 <div className="flex items-center gap-2.5">
-                  <Calendar className="h-4 w-4 text-emerald-400" />
-                  <span>Leave Requests</span>
+                  <Calendar className={`h-4 w-4 transition-colors ${tab === 'leaves' ? 'text-emerald-400' : 'text-zinc-500 group-hover:text-zinc-300'}`} />
+                  <span className="tracking-tight">Leave Requests</span>
                 </div>
                 {pendingLeavesCount > 0 && (
-                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500/20 px-1.5 text-[10px] font-bold text-amber-300 border border-amber-500/30">
+                  <span className="font-mono text-[10px] font-semibold text-amber-300 bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.2 rounded">
                     {pendingLeavesCount}
                   </span>
                 )}
@@ -499,10 +519,9 @@ export default function AdminDashboard({
 
       {/* ================= 2. MAIN WORKSPACE WITH GRIDS & SOFTWARE AESTHETICS ================= */}
       <div className={`flex-1 min-w-0 flex flex-col transition-all duration-300 ${sidebarOpen ? 'md:ml-64' : 'md:ml-0'} ml-0`}>
-        {/* Top Breadcrumb & Status Bar with Notification Bell */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 backdrop-blur-md px-4 sm:px-8 shadow-2xs">
+        {/* Top Breadcrumb & Status Bar */}
+        <header className="sticky top-0 z-20 flex h-13 items-center justify-between border-b border-slate-200/80 bg-white/80 backdrop-blur-xl px-4 sm:px-6">
           <div className="flex items-center gap-3">
-            {/* Unified ☰ Button for Desktop and Mobile */}
             <button
               onClick={() => {
                 if (typeof window !== 'undefined' && window.innerWidth < 768) {
@@ -511,48 +530,47 @@ export default function AdminDashboard({
                   setSidebarOpen(!sidebarOpen);
                 }
               }}
-              className="rounded-xl border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50 transition active:scale-95 shadow-2xs"
+              className="rounded-lg border border-slate-200/90 bg-white p-1.5 text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition active:scale-95 shadow-xs"
               title={sidebarOpen ? 'Hide Sidebar (Full Width)' : 'Show Sidebar'}
               aria-label="Toggle Sidebar"
             >
-              <Menu className="h-4 w-4" />
+              <Menu className="h-3.5 w-3.5" />
             </button>
-            <div className="flex items-center gap-1.5 text-xs">
-              <span className="font-bold text-slate-900 capitalize text-sm sm:text-xs">
+            <div className="flex items-center gap-2 text-xs">
+              <span className="font-mono text-[11px] text-slate-400 uppercase tracking-wider">portal</span>
+              <span className="text-slate-300">/</span>
+              <span className="font-semibold text-slate-900 capitalize tracking-tight">
                 {tab.replace('_', ' ')}
-              </span>
-              <span className="hidden sm:inline-flex items-center gap-1.5 text-slate-400 font-medium">
-                <ChevronRight className="h-3.5 w-3.5 text-slate-300" />
-                Authority Portal
               </span>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="hidden sm:flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50/60 px-2 py-1 font-mono text-[10px] text-slate-500">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              <span>SYNC 10s</span>
+            </div>
             <button
               onClick={() => {
                 if (pendingLeavesCount > 0) setTab('leaves');
                 else if (actionAdvancesCount > 0) setTab('advances');
                 else if (actionStoreCount > 0) setTab('store');
               }}
-              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-1.5 text-xs font-bold transition shadow-2xs ${
+              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition shadow-xs ${
                 totalPending > 0
-                  ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
-                  : 'border-slate-200 bg-slate-50 text-slate-600'
+                  ? 'border-amber-300/80 bg-amber-500/10 text-amber-900 hover:bg-amber-500/15'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
               }`}
             >
-              <Bell className={`h-4 w-4 shrink-0 ${totalPending > 0 ? 'text-amber-600 animate-bounce' : 'text-slate-400'}`} />
-              <span className="hidden sm:inline">
-                {totalPending > 0 ? `${totalPending} New Incoming Requests` : 'All Caught Up'}
-              </span>
-              <span className="sm:hidden font-mono">
-                {totalPending > 0 ? totalPending : '0'}
+              <Bell className={`h-3.5 w-3.5 shrink-0 ${totalPending > 0 ? 'text-amber-600' : 'text-slate-400'}`} />
+              <span className="hidden sm:inline font-mono text-[11px]">
+                {totalPending > 0 ? `${totalPending} INBOUND` : 'IDLE'}
               </span>
               {totalPending > 0 && (
-                <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-ping" />
               )}
             </button>
           </div>
-        </header>
+        </header> 
 
         {/* Content View */}
         <main className="p-3.5 sm:p-8 space-y-4 sm:space-y-6">
@@ -609,26 +627,29 @@ export default function AdminDashboard({
           {tab === 'leaves' && canSeeLeaves && (
             <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
               {/* Header Bar */}
-              <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-3 border-b border-slate-200/80 bg-slate-50/70 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <h2 className="text-sm font-bold text-slate-900">Leave Applications Queue</h2>
-                  <p className="text-xs text-slate-500">Manage employee leave requests with instant quota audit</p>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-xs font-bold tracking-tight text-slate-900 uppercase">Leave Requests Stream</h2>
+                    <span className="font-mono text-[10px] text-slate-400">({filteredLeaves.length} records)</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500">Live operational ledger & quota decrement engine</p>
                 </div>
 
                 {/* Filter and Search Bar */}
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="relative">
-                    <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                    <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
                     <input
                       type="text"
-                      placeholder="Search name, code, dept..."
+                      placeholder="Search employee or code..."
                       value={leaveSearch}
                       onChange={(e) => setLeaveSearch(e.target.value)}
-                      className="h-8 rounded-lg border border-slate-200 bg-white pl-8 pr-3 text-xs text-slate-800 outline-none focus:border-slate-400"
+                      className="h-7 w-52 rounded-md border border-slate-200 bg-white pl-8 pr-2.5 font-mono text-[11px] text-slate-900 outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-300"
                     />
                   </div>
 
-                  <div className="flex items-center rounded-lg border border-slate-200 bg-white p-0.5 text-xs font-semibold text-slate-600">
+                  <div className="flex items-center rounded-md border border-slate-200 bg-white p-0.5 text-[11px] font-medium text-slate-600 shadow-2xs">
                     <button
                       onClick={() => setFilterStatus('all')}
                       className={`rounded-md px-2.5 py-1 text-xs transition ${
@@ -1081,89 +1102,413 @@ export default function AdminDashboard({
             </div>
           )}
 
-          {/* ================= TAB: MY REQUESTS ================= */}
+          {/* ================= TAB: MY REQUESTS (FULL ENTERPRISE HUB) ================= */}
           {tab === 'my' && !isChanniSir && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
-                <h3 className="text-sm font-bold text-slate-900">Submit Personal Leave</h3>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['full_day', 'half_day', 'short_leave'] as const).map((t) => (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Form Section */}
+              <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-5">
+                {/* Header & Quota Metric */}
+                <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">Senior Request Desk</h3>
+                    <p className="text-xs text-slate-500">Apply for leaves, salary advance, or store requirements</p>
+                  </div>
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-right">
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-600">Annual Quota</span>
+                    <span className="text-sm font-extrabold text-emerald-800">
+                      {Math.max(0, Number(currentUser.annual_leave_quota) - Number(currentUser.leaves_used))} Days Left
+                    </span>
+                  </div>
+                </div>
+
+                {/* 1. Request Type Dropdown */}
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1.5">
+                    Select Request Category:
+                  </label>
+                  <select
+                    value={myReqType}
+                    onChange={(e) => setMyReqType(e.target.value as any)}
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-slate-800 focus:bg-white"
+                  >
+                    <option value="leave">📅 Leave Application (Full, Half, or Short Leave)</option>
+                    <option value="advance">💰 Salary Advance (with 4 Guarantors & EMI)</option>
+                    <option value="store">📦 Store, Stationery & IT Maintenance Indent</option>
+                  </select>
+                </div>
+
+                {/* FORM A: LEAVE REQUEST */}
+                {myReqType === 'leave' && (
+                  <div className="space-y-4 pt-1">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1.5">
+                        Leave Duration Type:
+                      </label>
+                      <select
+                        value={leaveType}
+                        onChange={(e) => setLeaveType(e.target.value as any)}
+                        className="w-full rounded-xl border border-slate-300 p-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-slate-800"
+                      >
+                        <option value="full_day">Full Day Leave (1.0 Day)</option>
+                        <option value="half_day">Half Day Leave (0.5 Day)</option>
+                        <option value="short_leave">Short Leave (Time Based Permission)</option>
+                      </select>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Start Date</label>
+                        <input
+                          type="date"
+                          value={startDate}
+                          onChange={(e) => {
+                            setStartDate(e.target.value);
+                            if (!endDate || e.target.value > endDate) setEndDate(e.target.value);
+                          }}
+                          className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-800 outline-none focus:border-slate-800"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">End Date</label>
+                        <input
+                          type="date"
+                          min={startDate}
+                          value={endDate || startDate}
+                          onChange={(e) => setEndDate(e.target.value)}
+                          className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-800 outline-none focus:border-slate-800"
+                        />
+                      </div>
+                    </div>
+
+                    {leaveType === 'short_leave' && (
+                      <div className="grid grid-cols-2 gap-3 p-3 bg-amber-50/70 border border-amber-200 rounded-xl">
+                        <div>
+                          <label className="block text-[10px] font-bold text-amber-900 uppercase mb-1">Start Time</label>
+                          <input
+                            type="time"
+                            value={startTime}
+                            onChange={(e) => setStartTime(e.target.value)}
+                            className="w-full rounded-lg border border-amber-300 bg-white p-2 text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-amber-900 uppercase mb-1">End Time</label>
+                          <input
+                            type="time"
+                            value={endTime}
+                            onChange={(e) => setEndTime(e.target.value)}
+                            className="w-full rounded-lg border border-amber-300 bg-white p-2 text-xs"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Reason for Leave</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Personal work, family function, medical appointment..."
+                        value={leaveReason}
+                        onChange={(e) => setLeaveReason(e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-800 outline-none focus:border-slate-800"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                        Attach Invitation Card / Slip / Doctor Note (Optional):
+                      </label>
+                      <input
+                        type="file"
+                        accept="image/*,application/pdf"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            const reader = new FileReader();
+                            reader.onload = () => setLeaveAttachment(reader.result as string);
+                            reader.readAsDataURL(file);
+                          }
+                        }}
+                        className="w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white hover:file:bg-slate-800"
+                      />
+                      {leaveAttachment && (
+                        <p className="mt-1 text-[11px] font-semibold text-emerald-600">✓ Attachment loaded</p>
+                      )}
+                    </div>
+
                     <button
-                      key={t}
-                      onClick={() => setLeaveType(t)}
-                      className={`rounded-lg py-2 text-xs font-bold ${
-                        leaveType === t ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'
-                      }`}
+                      disabled={isSubmitting || !startDate || !leaveReason.trim()}
+                      onClick={async () => {
+                        setIsSubmitting(true);
+                        const res = await applyLeaveAction({
+                          userId: currentUser.id,
+                          type: leaveType,
+                          startDate,
+                          endDate: endDate || startDate,
+                          daysCount: leaveType === 'half_day' ? 0.5 : leaveType === 'short_leave' ? 0 : 1,
+                          reason: leaveReason,
+                          attachmentUrl: leaveAttachment || undefined,
+                          startTime: leaveType === 'short_leave' ? startTime : undefined,
+                          endTime: leaveType === 'short_leave' ? endTime : undefined,
+                        });
+                        setIsSubmitting(false);
+                        if (res.success) {
+                          setMsg('Leave application filed successfully!');
+                          setStartDate('');
+                          setEndDate('');
+                          setStartTime('');
+                          setEndTime('');
+                          setLeaveReason('');
+                          setLeaveAttachment('');
+                        } else if (res.error) {
+                          alert(res.error);
+                        }
+                      }}
+                      className="w-full rounded-xl bg-slate-900 py-3 text-xs font-bold text-white shadow-xs hover:bg-slate-800 disabled:opacity-50 transition"
                     >
-                      {t.replace('_', ' ')}
+                      {isSubmitting ? 'Submitting Leave...' : 'Submit Leave Request'}
                     </button>
-                  ))}
-                </div>
+                  </div>
+                )}
 
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => {
-                      setStartDate(e.target.value);
-                      if (!endDate || e.target.value > endDate) setEndDate(e.target.value);
-                    }}
-                    className="rounded-lg border border-slate-300 p-2 text-xs"
-                  />
-                  <input
-                    type="date"
-                    min={startDate}
-                    value={endDate || startDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="rounded-lg border border-slate-300 p-2 text-xs"
-                  />
-                </div>
+                {/* FORM B: ADVANCE REQUEST */}
+                {myReqType === 'advance' && (
+                  <div className="space-y-4 pt-1">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Advance Amount (₹)</label>
+                        <input
+                          type="number"
+                          placeholder="e.g. 15000"
+                          value={advanceAmount}
+                          onChange={(e) => setAdvanceAmount(e.target.value)}
+                          className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-800 outline-none focus:border-slate-800 font-mono font-bold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Repayment EMI Tenure</label>
+                        <select
+                          value={advanceEmi}
+                          onChange={(e) => setAdvanceEmi(Number(e.target.value))}
+                          className="w-full rounded-xl border border-slate-300 p-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-slate-800"
+                        >
+                          <option value={1}>1 Month (Full Deduction)</option>
+                          <option value={2}>2 Months (50% per month)</option>
+                          <option value={3}>3 Months (33% per month)</option>
+                        </select>
+                      </div>
+                    </div>
 
-                <input
-                  type="text"
-                  placeholder="Reason..."
-                  value={leaveReason}
-                  onChange={(e) => setLeaveReason(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 p-2 text-xs"
-                />
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Reason for Advance</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Urgent household medical emergency, fees..."
+                        value={advanceReason}
+                        onChange={(e) => setAdvanceReason(e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-800 outline-none focus:border-slate-800"
+                      />
+                    </div>
 
-                <button
-                  onClick={async () => {
-                    const res = await applyLeaveAction({
-                      userId: currentUser.id,
-                      type: leaveType,
-                      startDate,
-                      endDate: endDate || startDate,
-                      daysCount: leaveType === 'half_day' ? 0.5 : 1,
-                      reason: leaveReason,
-                    });
-                    if (res.success) {
-                      setMsg('Personal leave submitted successfully!');
-                      setStartDate('');
-                      setEndDate('');
-                      setLeaveReason('');
-                    }
-                  }}
-                  className="w-full rounded-lg bg-slate-900 py-2.5 text-xs font-bold text-white shadow-xs"
-                >
-                  Submit Leave Request
-                </button>
+                    {/* 4 Guarantors Dropdowns */}
+                    <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3.5 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-blue-950 uppercase tracking-wide">
+                          Select 4 Staff Guarantors
+                        </span>
+                        <span className="text-[10px] font-semibold text-blue-700">Required by Policy</span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {[
+                          { val: guarantor1, set: setGuarantor1, label: 'Guarantor 1' },
+                          { val: guarantor2, set: setGuarantor2, label: 'Guarantor 2' },
+                          { val: guarantor3, set: setGuarantor3, label: 'Guarantor 3' },
+                          { val: guarantor4, set: setGuarantor4, label: 'Guarantor 4' },
+                        ].map((g, idx) => (
+                          <div key={idx}>
+                            <label className="block text-[9px] font-bold text-blue-900 uppercase mb-1">{g.label}</label>
+                            <select
+                              value={g.val}
+                              onChange={(e) => g.set(e.target.value)}
+                              className="w-full rounded-lg border border-blue-200 bg-white p-2 text-xs font-medium text-slate-800"
+                            >
+                              <option value="">-- Choose Colleague --</option>
+                              {staffDirectory
+                                .filter((s) => s.id !== currentUser.id)
+                                .map((s) => (
+                                  <option key={s.id} value={s.id}>
+                                    {s.full_name} ({s.emp_code} - {s.department})
+                                  </option>
+                                ))}
+                            </select>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <button
+                      disabled={isSubmitting || !advanceAmount || !advanceReason.trim()}
+                      onClick={async () => {
+                        const guarantors = [guarantor1, guarantor2, guarantor3, guarantor4].filter(Boolean);
+                        if (guarantors.length < 4) {
+                          alert('Company policy requires choosing all 4 distinct staff guarantors.');
+                          return;
+                        }
+                        if (new Set(guarantors).size !== 4) {
+                          alert('All 4 guarantors must be different individuals.');
+                          return;
+                        }
+
+                        setIsSubmitting(true);
+                        const res = await applyAdvanceAction({
+                          userId: currentUser.id,
+                          amount: Number(advanceAmount),
+                          reason: advanceReason,
+                          installments: advanceEmi,
+                          guarantorIds: guarantors,
+                        });
+                        setIsSubmitting(false);
+                        if (res.success) {
+                          setMsg('Advance filed successfully! Sent to guarantors for consent.');
+                          setAdvanceAmount('');
+                          setAdvanceReason('');
+                          setGuarantor1('');
+                          setGuarantor2('');
+                          setGuarantor3('');
+                          setGuarantor4('');
+                        } else if (res.error) {
+                          alert(res.error);
+                        }
+                      }}
+                      className="w-full rounded-xl bg-blue-600 py-3 text-xs font-bold text-white shadow-xs hover:bg-blue-700 disabled:opacity-50 transition"
+                    >
+                      {isSubmitting ? 'Routing Request...' : 'Submit Advance Request (₹)'}
+                    </button>
+                  </div>
+                )}
+
+                {/* FORM C: STORE & MAINTENANCE REQUEST */}
+                {myReqType === 'store' && (
+                  <div className="space-y-4 pt-1">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1.5">
+                        Store Indent Category:
+                      </label>
+                      <select
+                        value={storeCat}
+                        onChange={(e) => setStoreCat(e.target.value as any)}
+                        className="w-full rounded-xl border border-slate-300 p-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-slate-800"
+                      >
+                        <option value="stationery">✏️ Stationery & Office Supplies</option>
+                        <option value="uniform">👔 Uniform / ID / Dress Code</option>
+                        <option value="laptop_repair">💻 Laptop, IT & Hardware Repair</option>
+                        <option value="tools_other">🔧 Tools & General Equipment Maintenance</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Item / Work Requirement</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Register 200 pages, Laptop battery replacement, Marker pens..."
+                        value={storeTitle}
+                        onChange={(e) => setStoreTitle(e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-800 outline-none focus:border-slate-800"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Additional Specifications</label>
+                      <textarea
+                        rows={3}
+                        placeholder="Provide details, urgency, quantity or asset number..."
+                        value={storeDesc}
+                        onChange={(e) => setStoreDesc(e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-800 outline-none focus:border-slate-800"
+                      />
+                    </div>
+
+                    <button
+                      disabled={isSubmitting || !storeTitle.trim()}
+                      onClick={async () => {
+                        setIsSubmitting(true);
+                        const res = await createStoreRequestAction({
+                          userId: currentUser.id,
+                          category: storeCat,
+                          title: storeTitle,
+                          description: storeDesc,
+                        });
+                        setIsSubmitting(false);
+                        if (res.success) {
+                          setMsg('Store ticket created successfully! Routed to MDO / Store Desk.');
+                          setStoreTitle('');
+                          setStoreDesc('');
+                        } else if (res.error) {
+                          alert(res.error);
+                        }
+                      }}
+                      className="w-full rounded-xl bg-purple-600 py-3 text-xs font-bold text-white shadow-xs hover:bg-purple-700 disabled:opacity-50 transition"
+                    >
+                      {isSubmitting ? 'Routing Ticket...' : 'Submit Store Request'}
+                    </button>
+                  </div>
+                )}
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
-                <h3 className="text-sm font-bold text-slate-900">My Recent Submissions</h3>
-                <div className="space-y-2">
+              {/* History & Status Feed Section */}
+              <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+                <div className="border-b border-slate-100 pb-3">
+                  <h3 className="text-sm font-bold text-slate-900">My Applications & History</h3>
+                  <p className="text-xs text-slate-500">Live processing status of your filed items</p>
+                </div>
+
+                <div className="space-y-2.5 max-h-[600px] overflow-y-auto pr-1">
+                  {/* Personal Leaves */}
                   {myLeaves.map((l) => (
-                    <div key={l.id} className="flex items-center justify-between rounded-lg border p-2.5 text-xs">
-                      <div>
-                        <div className="font-bold">{l.type.replace('_', ' ')} Leave</div>
-                        <div className="text-[10px] text-slate-400">{l.start_date}</div>
+                    <div key={l.id} className="rounded-xl border border-slate-200 p-3 text-xs space-y-1.5 hover:bg-slate-50">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-slate-900 capitalize">
+                          📅 {l.type.replace('_', ' ')} ({l.days_count || 1}d)
+                        </span>
+                        {statusBadge(l.status)}
                       </div>
-                      {statusBadge(l.status)}
+                      <div className="text-[11px] text-slate-500 flex items-center justify-between">
+                        <span>Period: {l.start_date} {l.end_date && l.end_date !== l.start_date ? `→ ${l.end_date}` : ''}</span>
+                        {l.remarks && <span className="text-amber-700 font-medium italic truncate max-w-[130px]">Note: {l.remarks}</span>}
+                      </div>
                     </div>
                   ))}
-                  {myLeaves.length === 0 && (
-                    <p className="text-xs text-slate-400 italic">No personal requests yet.</p>
+
+                  {/* Personal Advances */}
+                  {allAdvances
+                    .filter((a) => a.user_id === currentUser.id)
+                    .map((a) => (
+                      <div key={a.id} className="rounded-xl border border-blue-200 bg-blue-50/30 p-3 text-xs space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-blue-950 font-mono">
+                            💰 ₹{Number(a.amount).toLocaleString('en-IN')} Advance
+                          </span>
+                          {statusBadge(a.status)}
+                        </div>
+                        <p className="text-[11px] text-slate-600 truncate">{a.reason}</p>
+                      </div>
+                    ))}
+
+                  {/* Personal Store */}
+                  {(myStore.length > 0 ? myStore : allStore.filter((s) => s.user_id === currentUser.id)).map((s) => (
+                    <div key={s.id} className="rounded-xl border border-purple-200 bg-purple-50/30 p-3 text-xs space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-purple-950">📦 {s.title}</span>
+                        {statusBadge(s.status)}
+                      </div>
+                      <p className="text-[11px] text-slate-500 uppercase font-semibold">{s.category?.replace('_', ' ')}</p>
+                    </div>
+                  ))}
+
+                  {myLeaves.length === 0 && allAdvances.filter((a) => a.user_id === currentUser.id).length === 0 && (
+                    <div className="p-8 text-center text-xs text-slate-400 italic">
+                      No personal requests filed yet. Use the desk on the left to submit any request.
+                    </div>
                   )}
                 </div>
               </div>
@@ -1176,7 +1521,7 @@ export default function AdminDashboard({
   <aside 
     role="alert" 
     aria-live="assertive"
-    className="fixed top-5 right-5 z-50 flex w-[440px] max-w-[94vw] flex-col rounded-2xl border border-slate-800 bg-slate-950/95 p-4 text-white shadow-2xl backdrop-blur-xl animate-in slide-in-from-top-4 duration-200 ring-1 ring-white/10"
+    className="fixed top-4 right-4 z-50 flex w-[400px] max-w-[92vw] flex-col rounded-xl border border-zinc-800/90 bg-[#090D16]/95 p-3.5 text-white shadow-[0_20px_50px_rgba(0,0,0,0.5)] backdrop-blur-2xl ring-1 ring-white/10 animate-in slide-in-from-top-3 duration-150"
   >
     {/* Micro status header bar */}
     <div className="flex items-center justify-between border-b border-slate-800/80 pb-2.5 mb-3">
