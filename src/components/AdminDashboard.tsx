@@ -21,6 +21,7 @@ import {
   ChevronRight,
   Clock,
   Menu,
+  ArrowLeft,
 } from 'lucide-react';
 import {
   reviewLeaveAction,
@@ -165,9 +166,8 @@ export default function AdminDashboard({
     }
   }, []);
 
-  // Personal Request Hub state (Senior Desk)
-  const [myReqType, setMyReqType] = useState<'leave' | 'advance' | 'store'>('leave');
-  const [myMobileView, setMyMobileView] = useState<'form' | 'history'>('form');
+  // Personal Desk state (Matches Mobile Staff View Flow)
+  const [mySubTab, setMySubTab] = useState<'home' | 'leave' | 'advance' | 'store'>('home');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Leave Form
@@ -184,6 +184,8 @@ export default function AdminDashboard({
   const isMyMarriage = leaveReasonCategory.includes('Marriage') || leaveReasonCategory.includes('Shaadi');
   const isMySick = leaveReasonCategory.includes('Sick') || leaveReasonCategory.includes('Doctor') || leaveReasonCategory.includes('Bimari');
   const isMyAttachmentRequired = isMyMarriage || isMySick;
+
+  const myRemainingLeaves = Math.max(0, Number(currentUser.annual_leave_quota) - Number(currentUser.leaves_used));
 
   const myComputedDays = () => {
     if (leaveType === 'half_day' || leaveType === 'short_leave') return 0.5;
@@ -1134,573 +1136,641 @@ export default function AdminDashboard({
             </div>
           )}
 
-          {/* ================= TAB: PERSONAL DESK (SENIOR AUTHORITY HUB) ================= */}
+          {/* ================= TAB: PERSONAL DESK (EXACT MOBILE STAFF VIEW FLOW) ================= */}
           {tab === 'my' && !isChanniSir && (
-            <div className="space-y-4">
-              {/* Ultra-Slim Space-Saving Micro Header */}
-              <div className="flex items-center justify-between rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 shadow-2xs">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
-                  <span className="text-xs font-bold text-slate-900 tracking-tight">Personal Desk</span>
-                  <span className="hidden sm:inline font-mono text-[10px] text-slate-400">· Leaves, Advances & Store</span>
-                </div>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <span className="font-mono text-[10px] font-bold uppercase text-slate-400">Leaves:</span>
-                  <span className="rounded-md border border-emerald-500/20 bg-emerald-50 px-2 py-0.5 font-mono text-xs font-bold text-emerald-800">
-                    {Math.max(0, Number(currentUser.annual_leave_quota) - Number(currentUser.leaves_used))}/{currentUser.annual_leave_quota}d
+            <div className="mx-auto flex w-full max-w-md flex-col space-y-3 antialiased">
+              {/* Back to Desk strip when sub-tab is active */}
+              {mySubTab !== 'home' && (
+                <div className="flex shrink-0 items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => setMySubTab('home')}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 shadow-2xs transition active:scale-95"
+                  >
+                    <ArrowLeft className="h-3 w-3" />
+                    <span>Desk</span>
+                  </button>
+                  <span className="font-mono text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+                    LEFT: <strong className="text-emerald-600">{myRemainingLeaves}d</strong>
                   </span>
                 </div>
-              </div>
+              )}
 
-              {/* Mobile View Toggle (Application Desk vs History Feed) */}
-              <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1 lg:hidden text-xs font-semibold">
-                <button
-                  type="button"
-                  onClick={() => setMyMobileView('form')}
-                  className={`rounded-lg py-2 transition ${
-                    myMobileView === 'form' ? 'bg-white font-bold text-slate-900 shadow-xs' : 'text-slate-500'
-                  }`}
-                >
-                  📝 New Application
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMyMobileView('history')}
-                  className={`rounded-lg py-2 transition ${
-                    myMobileView === 'history' ? 'bg-white font-bold text-slate-900 shadow-xs' : 'text-slate-500'
-                  }`}
-                >
-                  📋 My History ({myLeaves.length + allAdvances.filter((a) => a.user_id === currentUser.id).length})
-                </button>
-              </div>
-
-              {/* Responsive 2-Column Grid */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                {/* Left Column: Interactive Form Desk */}
-                <div className={`lg:col-span-7 rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-xs space-y-4 ${
-                  myMobileView === 'history' ? 'hidden lg:block' : 'block'
-                }`}>
-                  {/* Category Launchpad Pills */}
-                  <div>
-                    <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-                      Select Request Category
-                    </label>
-                    <div className="grid grid-cols-3 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setMyReqType('leave')}
-                        className={`flex flex-col items-center justify-center gap-1 rounded-xl border p-2.5 sm:p-3 text-center transition active:scale-[0.98] ${
-                          myReqType === 'leave'
-                            ? 'border-sky-500 bg-sky-50/70 text-sky-950 shadow-2xs font-bold ring-1 ring-sky-500/30'
-                            : 'border-slate-200 bg-slate-50/60 text-slate-600 hover:bg-slate-100'
-                        }`}
-                      >
-                        <Calendar className={`h-4 w-4 ${myReqType === 'leave' ? 'text-sky-600' : 'text-slate-400'}`} />
-                        <span className="text-[11px] leading-tight">Leave</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setMyReqType('advance')}
-                        className={`flex flex-col items-center justify-center gap-1 rounded-xl border p-2.5 sm:p-3 text-center transition active:scale-[0.98] ${
-                          myReqType === 'advance'
-                            ? 'border-emerald-500 bg-emerald-50/70 text-emerald-950 shadow-2xs font-bold ring-1 ring-emerald-500/30'
-                            : 'border-slate-200 bg-slate-50/60 text-slate-600 hover:bg-slate-100'
-                        }`}
-                      >
-                        <IndianRupee className={`h-4 w-4 ${myReqType === 'advance' ? 'text-emerald-600' : 'text-slate-400'}`} />
-                        <span className="text-[11px] leading-tight">Advance</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setMyReqType('store')}
-                        className={`flex flex-col items-center justify-center gap-1 rounded-xl border p-2.5 sm:p-3 text-center transition active:scale-[0.98] ${
-                          myReqType === 'store'
-                            ? 'border-purple-500 bg-purple-50/70 text-purple-950 shadow-2xs font-bold ring-1 ring-purple-500/30'
-                            : 'border-slate-200 bg-slate-50/60 text-slate-600 hover:bg-slate-100'
-                        }`}
-                      >
-                        <Package className={`h-4 w-4 ${myReqType === 'store' ? 'text-purple-600' : 'text-slate-400'}`} />
-                        <span className="text-[11px] leading-tight">Store Indent</span>
-                      </button>
+              {/* VIEW 1: HOME (COMPACT QUOTA + 3 LAUNCHPAD CARDS + ACTIVITY FEED) */}
+              {mySubTab === 'home' && (
+                <>
+                  {/* Compact Quota Strip */}
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 shadow-2xs">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+                      <span className="truncate font-mono text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
+                        Leaves Left
+                      </span>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="font-mono text-sm font-bold text-slate-900">
+                        {myRemainingLeaves}
+                        <span className="text-[11px] font-normal text-slate-400">/{currentUser.annual_leave_quota}d</span>
+                      </span>
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-slate-500">
+                        USED {currentUser.leaves_used}d
+                      </span>
                     </div>
                   </div>
 
-                  {/* FORM 1: LEAVE APPLICATION */}
-                  {myReqType === 'leave' && (
-                    <div className="space-y-3 pt-1 animate-in fade-in duration-200">
-                      {/* Segmented Duration Picker */}
-                      <div>
-                        <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-                          Duration Type
-                        </label>
-                        <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-slate-100/70 p-1 text-xs">
-                          {[
-                            { key: 'full_day', label: 'Full Day (1.0d)' },
-                            { key: 'half_day', label: 'Half Day (0.5d)' },
-                            { key: 'short_leave', label: 'Short Time' },
-                          ].map((item) => (
-                            <button
-                              key={item.key}
-                              type="button"
-                              onClick={() => setLeaveType(item.key as any)}
-                              className={`rounded-lg py-1.5 font-semibold transition ${
-                                leaveType === item.key
-                                  ? 'bg-white text-slate-900 shadow-2xs ring-1 ring-slate-950/5'
-                                  : 'text-slate-500 hover:text-slate-800'
-                              }`}
-                            >
-                              {item.label}
-                            </button>
-                          ))}
-                        </div>
+                  {/* Action Launchpad */}
+                  <div className="grid grid-cols-3 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setMySubTab('leave')}
+                      className="flex flex-col items-start justify-between rounded-2xl border border-slate-200/80 bg-white p-3.5 text-left shadow-2xs transition hover:border-slate-300 active:scale-[0.98]"
+                    >
+                      <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl border border-sky-100 bg-sky-50 text-sky-600">
+                        <Calendar className="h-4 w-4" />
                       </div>
+                      <div>
+                        <span className="block text-xs font-bold text-slate-900 leading-snug">
+                          Leave
+                        </span>
+                        <span className="font-mono text-[10px] text-slate-400">
+                          Time-off
+                        </span>
+                      </div>
+                    </button>
 
-                      {/* Dates */}
-                      {leaveType === 'full_day' ? (
-                        <div className="space-y-2">
-                          <div className="grid grid-cols-2 gap-2.5">
-                            <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
-                              <label className="block font-mono text-[9px] font-bold uppercase text-slate-400">From Date</label>
-                              <input
-                                type="date"
-                                value={startDate}
-                                onChange={(e) => {
-                                  setStartDate(e.target.value);
-                                  if (!endDate || e.target.value > endDate) setEndDate(e.target.value);
-                                }}
-                                className="mt-0.5 block w-full border-0 bg-transparent p-0 text-xs font-semibold text-slate-900 outline-none"
-                              />
-                            </div>
-                            <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
-                              <label className="block font-mono text-[9px] font-bold uppercase text-slate-400">To Date</label>
-                              <input
-                                type="date"
-                                min={startDate}
-                                value={endDate || startDate}
-                                onChange={(e) => setEndDate(e.target.value)}
-                                className="mt-0.5 block w-full border-0 bg-transparent p-0 text-xs font-semibold text-slate-900 outline-none"
-                              />
-                            </div>
+                    <button
+                      type="button"
+                      onClick={() => setMySubTab('advance')}
+                      className="flex flex-col items-start justify-between rounded-2xl border border-slate-200/80 bg-white p-3.5 text-left shadow-2xs transition hover:border-slate-300 active:scale-[0.98]"
+                    >
+                      <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-100 bg-emerald-50 text-emerald-600">
+                        <IndianRupee className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <span className="block text-xs font-bold text-slate-900 leading-snug">
+                          Advance
+                        </span>
+                        <span className="font-mono text-[10px] text-slate-400">
+                          Payout
+                        </span>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setMySubTab('store')}
+                      className="flex flex-col items-start justify-between rounded-2xl border border-slate-200/80 bg-white p-3.5 text-left shadow-2xs transition hover:border-slate-300 active:scale-[0.98]"
+                    >
+                      <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl border border-purple-100 bg-purple-50 text-purple-600">
+                        <Package className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <span className="block text-xs font-bold text-slate-900 leading-snug">
+                          Store
+                        </span>
+                        <span className="font-mono text-[10px] text-slate-400">
+                          Indent
+                        </span>
+                      </div>
+                    </button>
+                  </div>
+
+                  {/* Activity Feed */}
+                  <div className="pt-1">
+                    <div className="mb-3 flex items-center justify-between">
+                      <h3 className="font-mono text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                        Recent Activity
+                      </h3>
+                      <span className="font-mono text-[10px] text-slate-400">
+                        {myLeaves.length + allAdvances.filter((a) => a.user_id === currentUser.id).length + (myStore.length > 0 ? myStore : allStore.filter((s) => s.user_id === currentUser.id)).length} items
+                      </span>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {/* Personal Leaves */}
+                      {myLeaves.map((l) => (
+                        <div
+                          key={l.id}
+                          className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-slate-900 capitalize">
+                              Leave · {l.type.replace('_', ' ')}
+                            </p>
+                            <p className="mt-0.5 font-mono text-[11px] text-slate-500">
+                              {l.start_date}
+                              {l.type === 'short_leave' && l.start_time
+                                ? ` (${l.start_time}–${l.end_time})`
+                                : ` · ${l.days_count}d`}
+                            </p>
                           </div>
-                          {startDate && (
-                            <div className="flex items-center justify-between rounded-lg border border-emerald-500/20 bg-emerald-50/80 px-3 py-1.5 text-[11px] font-semibold text-emerald-800">
-                              <span>Computed Duration:</span>
-                              <span className="font-mono font-bold">{myComputedDays()} Day(s)</span>
-                            </div>
-                          )}
+                          {statusBadge(l.status)}
                         </div>
-                      ) : (
-                        <div className="space-y-2.5">
-                          <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
-                            <label className="block font-mono text-[9px] font-bold uppercase text-slate-400">Date</label>
+                      ))}
+
+                      {/* Personal Advances */}
+                      {allAdvances
+                        .filter((a) => a.user_id === currentUser.id)
+                        .map((a) => (
+                          <div
+                            key={a.id}
+                            className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-mono text-xs font-bold text-slate-900">
+                                Advance · ₹{Number(a.amount).toLocaleString('en-IN')}
+                              </p>
+                              <p className="mt-0.5 truncate text-[11px] text-slate-500">{a.reason}</p>
+                            </div>
+                            {statusBadge(a.status)}
+                          </div>
+                        ))}
+
+                      {/* Personal Store */}
+                      {(myStore.length > 0 ? myStore : allStore.filter((s) => s.user_id === currentUser.id)).map((s) => (
+                        <div
+                          key={s.id}
+                          className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-bold text-slate-900">{s.title}</p>
+                            <p className="mt-0.5 font-mono text-[10px] text-slate-500 uppercase">
+                              {s.category?.replace('_', ' ')}
+                            </p>
+                          </div>
+                          {statusBadge(s.status)}
+                        </div>
+                      ))}
+
+                      {myLeaves.length === 0 && allAdvances.filter((a) => a.user_id === currentUser.id).length === 0 && (
+                        <div className="rounded-2xl border border-dashed border-slate-200 bg-white/70 p-8 text-center text-xs text-slate-400">
+                          No requests submitted yet.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* VIEW 2: LEAVE FORM (EXACT MATCH) */}
+              {mySubTab === 'leave' && (
+                <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+                  <div className="space-y-3">
+                    <div className="border-b border-slate-100 pb-2.5">
+                      <h2 className="text-sm font-bold tracking-tight text-slate-900">
+                        Apply for Leave
+                      </h2>
+                      <p className="text-[11px] text-slate-500">
+                        Select leave type, dates and reason
+                      </p>
+                    </div>
+
+                    {/* Leave Type Segmented Control */}
+                    <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200/80 bg-slate-100/80 p-0.5">
+                      {[
+                        { key: 'full_day', label: 'Full Day' },
+                        { key: 'half_day', label: 'Half Day' },
+                        { key: 'short_leave', label: 'Short' },
+                      ].map((item) => (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => setLeaveType(item.key as any)}
+                          className={`rounded-lg py-1.5 text-xs font-semibold transition ${
+                            leaveType === item.key
+                              ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-950/5'
+                              : 'text-slate-500 hover:text-slate-800'
+                          }`}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Date & Time Fields */}
+                    {leaveType === 'full_day' ? (
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
+                            <label className="block font-mono text-[9px] font-semibold tracking-wider text-slate-400 uppercase">
+                              From Date
+                            </label>
                             <input
                               type="date"
                               value={startDate}
                               onChange={(e) => {
                                 setStartDate(e.target.value);
-                                setEndDate(e.target.value);
+                                if (!endDate || e.target.value > endDate) setEndDate(e.target.value);
                               }}
-                              className="mt-0.5 block w-full border-0 bg-transparent p-0 text-xs font-semibold text-slate-900 outline-none"
+                              className="mt-0.5 block min-h-[22px] w-full border-0 bg-transparent p-0 text-xs font-semibold text-slate-900 [color-scheme:light] focus:outline-none focus:ring-0"
                             />
                           </div>
 
-                          {leaveType === 'short_leave' && (
-                            <div className="grid grid-cols-2 gap-2.5">
-                              <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
-                                <label className="block font-mono text-[9px] font-bold uppercase text-slate-400">From Time</label>
-                                <input
-                                  type="time"
-                                  value={startTime}
-                                  onChange={(e) => setStartTime(e.target.value)}
-                                  className="mt-0.5 block w-full border-0 bg-transparent p-0 text-xs font-semibold text-slate-900 outline-none"
-                                />
-                              </div>
-                              <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
-                                <label className="block font-mono text-[9px] font-bold uppercase text-slate-400">To Time</label>
-                                <input
-                                  type="time"
-                                  value={endTime}
-                                  onChange={(e) => setEndTime(e.target.value)}
-                                  className="mt-0.5 block w-full border-0 bg-transparent p-0 text-xs font-semibold text-slate-900 outline-none"
-                                />
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Reason Category Presets */}
-                      <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
-                        <label className="block font-mono text-[9px] font-bold uppercase text-slate-400">Reason Category</label>
-                        <select
-                          value={leaveReasonCategory}
-                          onChange={(e) => {
-                            setLeaveReasonCategory(e.target.value);
-                            setLeaveAttachment(null);
-                            setLeaveAttachmentName('');
-                          }}
-                          className="mt-0.5 block w-full border-0 bg-transparent p-0 text-xs font-semibold text-slate-900 outline-none"
-                        >
-                          <option value="" disabled>-- Select Reason --</option>
-                          <option value="Bimari (Sick)">🤒 बीमारी / Sick</option>
-                          <option value="Shaadi (Marriage)">💍 शादी / Marriage</option>
-                          <option value="Gharelu Kaam (Personal)">🏠 घरेलू काम / Personal Work</option>
-                          <option value="Gaon Jaana (Native)">🚆 गांव जाना / Native Visit</option>
-                          <option value="Doctor">🩺 डॉक्टर / Doctor Consultation</option>
-                          <option value="Other">📝 अन्य / Other</option>
-                        </select>
-                      </div>
-
-                      {/* Mandatory Document Box for Sick/Marriage */}
-                      {isMyAttachmentRequired && (
-                        <div className="rounded-xl border border-dashed border-amber-300 bg-amber-50/80 p-3 text-xs">
-                          <p className="font-semibold text-amber-900">
-                            {isMyMarriage ? '⚠️ शादी का कार्ड अपलोड करें (Wedding Card)' : '⚠️ डॉक्टर की पर्ची अपलोड करें (Doctor Slip)'}
-                          </p>
-                          <div className="mt-2 flex items-center gap-2">
-                            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-2xs hover:bg-amber-700 transition active:scale-95">
-                              📷 Upload File / Photo
-                              <input
-                                type="file"
-                                accept="image/*,application/pdf"
-                                className="hidden"
-                                onChange={(e) => {
-                                  const file = e.target.files?.[0];
-                                  if (file) {
-                                    setLeaveAttachmentName(file.name);
-                                    const reader = new FileReader();
-                                    reader.onload = (uploadEv) => {
-                                      setLeaveAttachment(uploadEv.target?.result as string);
-                                    };
-                                    reader.readAsDataURL(file);
-                                  }
-                                }}
-                              />
+                          <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
+                            <label className="block font-mono text-[9px] font-semibold tracking-wider text-slate-400 uppercase">
+                              To Date
                             </label>
-                            {leaveAttachmentName && (
-                              <span className="max-w-[180px] truncate text-[11px] font-semibold text-emerald-700">
-                                ✓ {leaveAttachmentName}
-                              </span>
-                            )}
+                            <input
+                              type="date"
+                              min={startDate}
+                              value={endDate || startDate}
+                              onChange={(e) => setEndDate(e.target.value)}
+                              className="mt-0.5 block min-h-[22px] w-full border-0 bg-transparent p-0 text-xs font-semibold text-slate-900 [color-scheme:light] focus:outline-none focus:ring-0"
+                            />
                           </div>
-                          {!leaveAttachment && (
-                            <p className="mt-1.5 text-[10px] font-medium text-rose-600">* Document required by company protocol</p>
+                        </div>
+
+                        {startDate && (
+                          <div className="flex items-center justify-between rounded-lg border border-emerald-500/20 bg-emerald-50/80 px-3 py-1.5 text-[11px] font-semibold text-emerald-800">
+                            <span>Duration</span>
+                            <span className="font-mono font-bold">{myComputedDays()} day(s)</span>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5">
+                        <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
+                          <label className="block font-mono text-[9px] font-semibold tracking-wider text-slate-400 uppercase">
+                            Date
+                          </label>
+                          <input
+                            type="date"
+                            value={startDate}
+                            onChange={(e) => {
+                              setStartDate(e.target.value);
+                              setEndDate(e.target.value);
+                            }}
+                            className="mt-0.5 block min-h-[22px] w-full border-0 bg-transparent p-0 text-[13px] font-semibold text-slate-900 [color-scheme:light] focus:outline-none focus:ring-0"
+                          />
+                        </div>
+
+                        {leaveType === 'short_leave' && (
+                          <div className="grid grid-cols-2 gap-2.5">
+                            <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
+                              <label className="block font-mono text-[9px] font-semibold tracking-wider text-slate-400 uppercase">
+                                From Time
+                              </label>
+                              <input
+                                type="time"
+                                value={startTime}
+                                onChange={(e) => setStartTime(e.target.value)}
+                                className="mt-0.5 block min-h-[22px] w-full border-0 bg-transparent p-0 text-[13px] font-semibold text-slate-900 [color-scheme:light] focus:outline-none focus:ring-0"
+                              />
+                            </div>
+                            <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
+                              <label className="block font-mono text-[9px] font-semibold tracking-wider text-slate-400 uppercase">
+                                To Time
+                              </label>
+                              <input
+                                type="time"
+                                value={endTime}
+                                onChange={(e) => setEndTime(e.target.value)}
+                                className="mt-0.5 block min-h-[22px] w-full border-0 bg-transparent p-0 text-[13px] font-semibold text-slate-900 [color-scheme:light] focus:outline-none focus:ring-0"
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Reason Selection */}
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
+                      <label className="block font-mono text-[9px] font-semibold tracking-wider text-slate-400 uppercase">
+                        Reason for Leave
+                      </label>
+                      <select
+                        value={leaveReasonCategory}
+                        onChange={(e) => {
+                          setLeaveReasonCategory(e.target.value);
+                          setLeaveAttachment(null);
+                          setLeaveAttachmentName('');
+                        }}
+                        className="mt-0.5 block min-h-[22px] w-full border-0 bg-transparent p-0 text-[13px] font-semibold text-slate-900 focus:outline-none focus:ring-0"
+                      >
+                        <option value="" disabled>-- Select Reason --</option>
+                        <option value="Bimari (Sick)">🤒 Sick</option>
+                        <option value="Shaadi (Marriage)">💍 Marriage</option>
+                        <option value="Gharelu Kaam (Personal)">🏠 Personal Work</option>
+                        <option value="Gaon Jaana (Native)">🚆 Native Visit</option>
+                        <option value="Doctor">🩺 Doctor</option>
+                        <option value="Other">📝 Other</option>
+                      </select>
+                    </div>
+
+                    {/* Mandatory Document Box */}
+                    {isMyAttachmentRequired && (
+                      <div className="rounded-xl border border-dashed border-amber-300 bg-amber-50/70 p-3 text-xs">
+                        <p className="font-semibold text-amber-900">
+                          {isMyMarriage ? '⚠️ Upload Wedding Card' : '⚠️ Upload Doctor Slip'}
+                        </p>
+                        <div className="mt-2 flex items-center gap-2">
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-[11px] font-semibold text-white shadow-2xs active:scale-95">
+                            📷 Upload File
+                            <input
+                              type="file"
+                              accept="image/*,application/pdf"
+                              capture="environment"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) {
+                                  setLeaveAttachmentName(file.name);
+                                  const reader = new FileReader();
+                                  reader.onload = (uploadEvent) => {
+                                    setLeaveAttachment(uploadEvent.target?.result as string);
+                                  };
+                                  reader.readAsDataURL(file);
+                                }
+                              }}
+                            />
+                          </label>
+                          {leaveAttachmentName && (
+                            <span className="max-w-[150px] truncate text-[11px] font-semibold text-emerald-700">
+                              ✓ {leaveAttachmentName}
+                            </span>
                           )}
                         </div>
-                      )}
-
-                      {/* Additional Remarks */}
-                      <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
-                        <label className="block font-mono text-[9px] font-bold uppercase text-slate-400">Additional Remarks (Optional)</label>
-                        <textarea
-                          rows={2}
-                          placeholder="Provide details or handover notes..."
-                          value={leaveCustomReason}
-                          onChange={(e) => setLeaveCustomReason(e.target.value)}
-                          className="mt-0.5 block w-full resize-none border-0 bg-transparent p-0 text-xs text-slate-900 placeholder:text-slate-400 outline-none"
-                        />
-                      </div>
-
-                      <button
-                        disabled={isSubmitting || !startDate || !leaveReasonCategory || (isMyAttachmentRequired && !leaveAttachment)}
-                        onClick={async () => {
-                          setIsSubmitting(true);
-                          const finalEndDate = leaveType === 'full_day' ? (endDate || startDate) : startDate;
-                          const daysCount = myComputedDays();
-                          const fullReason = leaveCustomReason
-                            ? `${leaveReasonCategory}: ${leaveCustomReason}`
-                            : leaveReasonCategory;
-
-                          const res = await applyLeaveAction({
-                            userId: currentUser.id,
-                            type: leaveType,
-                            startDate,
-                            endDate: finalEndDate,
-                            daysCount,
-                            reason: fullReason,
-                            attachmentUrl: leaveAttachment || undefined,
-                            startTime: leaveType === 'short_leave' ? startTime : undefined,
-                            endTime: leaveType === 'short_leave' ? endTime : undefined,
-                          });
-                          setIsSubmitting(false);
-                          if (res.error) setMsg(res.error);
-                          else {
-                            setMsg(`Leave application (${daysCount}d) filed successfully!`);
-                            setStartDate(''); setEndDate(''); setLeaveCustomReason(''); setLeaveAttachment(null); setLeaveAttachmentName('');
-                          }
-                        }}
-                        className="w-full rounded-xl bg-slate-950 py-3 text-xs font-bold text-white shadow-sm hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 transition active:scale-[0.99]"
-                      >
-                        {isSubmitting ? 'Submitting Leave...' : 'Submit Leave Request'}
-                      </button>
-                    </div>
-                  )}
-
-                  {/* FORM 2: SALARY ADVANCE */}
-                  {myReqType === 'advance' && (
-                    <div className="space-y-3 pt-1 animate-in fade-in duration-200">
-                      <div className="grid grid-cols-5 gap-2">
-                        <div className="col-span-2 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
-                          <label className="block font-mono text-[9px] font-bold uppercase text-slate-400">Amount (₹)</label>
-                          <input
-                            type="number"
-                            placeholder="15000"
-                            value={advanceAmount}
-                            onChange={(e) => setAdvanceAmount(e.target.value)}
-                            className="mt-0.5 block w-full border-0 bg-transparent p-0 font-mono text-sm font-bold text-slate-900 outline-none"
-                          />
-                        </div>
-                        <div className="col-span-3 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
-                          <label className="block font-mono text-[9px] font-bold uppercase text-slate-400">Reason</label>
-                          <input
-                            type="text"
-                            placeholder="Urgent family necessity..."
-                            value={advanceReason}
-                            onChange={(e) => setAdvanceReason(e.target.value)}
-                            className="mt-0.5 block w-full border-0 bg-transparent p-0 text-xs font-semibold text-slate-900 outline-none"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Repayment EMI Pills */}
-                      <div>
-                        <label className="block font-mono text-[9px] font-bold uppercase text-slate-400 mb-1">
-                          Repayment EMI Tenure
-                        </label>
-                        <div className="grid grid-cols-3 gap-1.5">
-                          {([1, 2, 3] as const).map((m) => (
-                            <button
-                              key={m}
-                              type="button"
-                              onClick={() => setAdvanceEmi(m)}
-                              className={`rounded-lg border py-1.5 text-xs font-semibold transition ${
-                                advanceEmi === m
-                                  ? 'border-slate-950 bg-slate-950 text-white shadow-2xs'
-                                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                              }`}
-                            >
-                              {m} {m === 1 ? 'Month' : 'Months'}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* 4 Guarantors Search Picker */}
-                      <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-600">
-                            Select 4 Guarantors
-                          </span>
-                          <span className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold ${
-                            selectedGuarantors.length === 4 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'
-                          }`}>
-                            {selectedGuarantors.length}/4 Selected
-                          </span>
-                        </div>
-
-                        <div className="relative">
-                          <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
-                          <input
-                            type="text"
-                            placeholder="Search colleague by name or code..."
-                            value={guarantorSearch}
-                            onChange={(e) => setGuarantorSearch(e.target.value)}
-                            className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-2.5 text-xs text-slate-900 outline-none focus:border-slate-900"
-                          />
-                        </div>
-
-                        <div className="max-h-40 space-y-1.5 overflow-y-auto pr-1">
-                          {myFilteredGuarantors.map((emp) => {
-                            const picked = selectedGuarantors.includes(emp.id);
-                            return (
-                              <button
-                                key={emp.id}
-                                type="button"
-                                disabled={emp.isLocked}
-                                onClick={() => toggleMyGuarantor(emp.id)}
-                                className={`flex w-full items-center justify-between rounded-lg border px-2.5 py-1.5 text-left text-xs transition ${
-                                  emp.isLocked
-                                    ? 'cursor-not-allowed border-slate-100 bg-slate-100/70 text-slate-400'
-                                    : picked
-                                    ? 'border-emerald-500/50 bg-emerald-50 text-emerald-950 font-bold'
-                                    : 'border-slate-200 bg-white text-slate-800 hover:border-slate-300'
-                                }`}
-                              >
-                                <span className="truncate">
-                                  <strong>{emp.full_name}</strong>{' '}
-                                  <span className="font-mono text-[10px] text-slate-400">({emp.emp_code})</span> · {emp.department}
-                                </span>
-                                <span className="shrink-0 pl-2 font-mono text-[10px] font-bold">
-                                  {emp.isLocked ? '🔒 BUSY' : picked ? '✓ PICKED' : '+ PICK'}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <button
-                        disabled={isSubmitting || !advanceAmount || selectedGuarantors.length !== 4}
-                        onClick={async () => {
-                          setIsSubmitting(true);
-                          const res = await applyAdvanceAction({
-                            userId: currentUser.id,
-                            amount: Number(advanceAmount),
-                            reason: advanceReason,
-                            installments: advanceEmi,
-                            guarantorIds: selectedGuarantors,
-                          });
-                          setIsSubmitting(false);
-                          if (res.error) setMsg(res.error);
-                          else {
-                            setMsg('Advance filed! Dispatched to 4 guarantors for consent.');
-                            setAdvanceAmount(''); setAdvanceReason(''); setSelectedGuarantors([]);
-                          }
-                        }}
-                        className="w-full rounded-xl bg-blue-600 py-3 text-xs font-bold text-white shadow-sm hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 transition active:scale-[0.99]"
-                      >
-                        {isSubmitting ? 'Routing Advance...' : 'Submit Advance Request (₹)'}
-                      </button>
-                    </div>
-                  )}
-
-                  {/* FORM 3: STORE REQUISITION */}
-                  {myReqType === 'store' && (
-                    <div className="space-y-3 pt-1 animate-in fade-in duration-200">
-                      <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
-                        <label className="block font-mono text-[9px] font-bold uppercase text-slate-400">Requisition Category</label>
-                        <select
-                          value={storeCat}
-                          onChange={(e) => setStoreCat(e.target.value as any)}
-                          className="mt-0.5 block w-full border-0 bg-transparent p-0 text-xs font-semibold text-slate-900 outline-none"
-                        >
-                          <option value="uniform">👔 Uniform / ID / Attire</option>
-                          <option value="stationery">✏️ Stationery & Paper Supplies</option>
-                          <option value="laptop_repair">💻 Laptop, IT & Hardware Maintenance</option>
-                          <option value="tools_other">🔧 Tools & General Equipment</option>
-                        </select>
-                      </div>
-
-                      <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
-                        <label className="block font-mono text-[9px] font-bold uppercase text-slate-400">Item Title / Work Requirement</label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Laptop charger, registers, marker box..."
-                          value={storeTitle}
-                          onChange={(e) => setStoreTitle(e.target.value)}
-                          className="mt-0.5 block w-full border-0 bg-transparent p-0 text-xs font-semibold text-slate-900 outline-none"
-                        />
-                      </div>
-
-                      <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
-                        <label className="block font-mono text-[9px] font-bold uppercase text-slate-400">Specifications / Quantity</label>
-                        <textarea
-                          rows={3}
-                          placeholder="Quantity, asset number or delivery urgency..."
-                          value={storeDesc}
-                          onChange={(e) => setStoreDesc(e.target.value)}
-                          className="mt-0.5 block w-full resize-none border-0 bg-transparent p-0 text-xs text-slate-900 placeholder:text-slate-400 outline-none"
-                        />
-                      </div>
-
-                      <button
-                        disabled={isSubmitting || !storeTitle.trim()}
-                        onClick={async () => {
-                          setIsSubmitting(true);
-                          const res = await createStoreRequestAction({
-                            userId: currentUser.id,
-                            category: storeCat,
-                            title: storeTitle,
-                            description: storeDesc,
-                          });
-                          setIsSubmitting(false);
-                          if (res.error) setMsg(res.error);
-                          else {
-                            setMsg('Store requisition dispatched to HR/MDO Desk!');
-                            setStoreTitle(''); setStoreDesc('');
-                          }
-                        }}
-                        className="w-full rounded-xl bg-purple-600 py-3 text-xs font-bold text-white shadow-sm hover:bg-purple-700 disabled:bg-slate-200 disabled:text-slate-400 transition active:scale-[0.99]"
-                      >
-                        {isSubmitting ? 'Routing Ticket...' : 'Submit Store Requisition'}
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {/* Right Column: Applications History Feed */}
-                <div className={`lg:col-span-5 rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-xs space-y-3 ${
-                  myMobileView === 'form' ? 'hidden lg:block' : 'block'
-                }`}>
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                    <div>
-                      <h3 className="text-xs sm:text-sm font-bold text-slate-900">Application History</h3>
-                      <p className="text-[11px] text-slate-500">Audit trail of all your submitted tickets</p>
-                    </div>
-                    <span className="font-mono text-[10px] font-semibold text-slate-400">
-                      {myLeaves.length + allAdvances.filter((a) => a.user_id === currentUser.id).length + (myStore.length > 0 ? myStore : allStore.filter((s) => s.user_id === currentUser.id)).length} Records
-                    </span>
-                  </div>
-
-                  <div className="space-y-2.5 max-h-[580px] overflow-y-auto pr-0.5">
-                    {/* Personal Leaves */}
-                    {myLeaves.map((l) => (
-                      <div key={l.id} className="rounded-xl border border-slate-200 bg-white p-3 text-xs space-y-1.5 shadow-2xs hover:border-slate-300 transition">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-slate-900 capitalize truncate">
-                            📅 Leave · {l.type.replace('_', ' ')}
-                          </span>
-                          {statusBadge(l.status)}
-                        </div>
-                        <div className="text-[11px] text-slate-500 flex items-center justify-between font-mono">
-                          <span>{l.start_date} {l.end_date && l.end_date !== l.start_date ? `→ ${l.end_date}` : ''}</span>
-                          <span className="font-bold text-slate-700">{l.days_count || 1}d</span>
-                        </div>
-                        {l.remarks && (
-                          <p className="text-[10px] text-amber-700 bg-amber-50 rounded px-2 py-0.5 font-medium truncate">
-                            Note: {l.remarks}
+                        {!leaveAttachment && (
+                          <p className="mt-1.5 text-[10px] font-medium text-rose-600">
+                            * Document is required
                           </p>
                         )}
                       </div>
-                    ))}
-
-                    {/* Personal Advances */}
-                    {allAdvances
-                      .filter((a) => a.user_id === currentUser.id)
-                      .map((a) => (
-                        <div key={a.id} className="rounded-xl border border-emerald-200/80 bg-emerald-50/30 p-3 text-xs space-y-1.5 shadow-2xs">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-emerald-950 font-mono">
-                              ₹{Number(a.amount).toLocaleString('en-IN')} Advance
-                            </span>
-                            {statusBadge(a.status)}
-                          </div>
-                          <p className="text-[11px] text-slate-600 truncate">{a.reason}</p>
-                        </div>
-                      ))}
-
-                    {/* Personal Store */}
-                    {(myStore.length > 0 ? myStore : allStore.filter((s) => s.user_id === currentUser.id)).map((s) => (
-                      <div key={s.id} className="rounded-xl border border-purple-200/80 bg-purple-50/30 p-3 text-xs space-y-1.5 shadow-2xs">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-purple-950 truncate">📦 {s.title}</span>
-                          {statusBadge(s.status)}
-                        </div>
-                        <p className="font-mono text-[10px] text-purple-700 uppercase font-semibold">{s.category?.replace('_', ' ')}</p>
-                      </div>
-                    ))}
-
-                    {myLeaves.length === 0 && allAdvances.filter((a) => a.user_id === currentUser.id).length === 0 && (
-                      <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-xs text-slate-400">
-                        No personal applications filed yet. Select an action on the desk to submit a ticket.
-                      </div>
                     )}
+
+                    {/* Extra Details */}
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
+                      <label className="block font-mono text-[9px] font-semibold tracking-wider text-slate-400 uppercase">
+                        Remarks (Optional)
+                      </label>
+                      <textarea
+                        rows={2}
+                        placeholder="Any additional remarks..."
+                        value={leaveCustomReason}
+                        onChange={(e) => setLeaveCustomReason(e.target.value)}
+                        className="mt-0.5 block w-full resize-none border-0 bg-transparent p-0 text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-0"
+                      />
+                    </div>
                   </div>
+
+                  {/* Pinned Submit Button */}
+                  <button
+                    disabled={isSubmitting || !startDate || !leaveReasonCategory || (isMyAttachmentRequired && !leaveAttachment)}
+                    onClick={async () => {
+                      setIsSubmitting(true);
+                      const finalEndDate = leaveType === 'full_day' ? (endDate || startDate) : startDate;
+                      const daysCount = myComputedDays();
+                      const fullReason = leaveCustomReason
+                        ? `${leaveReasonCategory}: ${leaveCustomReason}`
+                        : leaveReasonCategory;
+
+                      const res = await applyLeaveAction({
+                        userId: currentUser.id,
+                        type: leaveType,
+                        startDate,
+                        endDate: finalEndDate,
+                        daysCount,
+                        reason: fullReason,
+                        attachmentUrl: leaveAttachment || undefined,
+                        startTime: leaveType === 'short_leave' ? startTime : undefined,
+                        endTime: leaveType === 'short_leave' ? endTime : undefined,
+                      });
+                      setIsSubmitting(false);
+                      if (res.error) setMsg(res.error);
+                      else {
+                        setMsg(`Leave request for ${daysCount} day(s) submitted!`);
+                        setStartDate(''); setEndDate(''); setLeaveCustomReason(''); setLeaveAttachment(null); setLeaveAttachmentName('');
+                        setMySubTab('home');
+                      }
+                    }}
+                    className="mt-4 w-full shrink-0 rounded-xl bg-[#090D16] py-3 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 active:scale-[0.99] disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
+                  >
+                    {isSubmitting ? 'Submitting...' : 'Submit Leave Request'}
+                  </button>
                 </div>
-              </div>
+              )}
+
+              {/* VIEW 3: ADVANCE FORM (EXACT MATCH) */}
+              {mySubTab === 'advance' && (
+                <div className="flex flex-col rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+                  <div className="shrink-0 border-b border-slate-100 pb-2.5">
+                    <h2 className="text-sm font-bold tracking-tight text-slate-900">
+                      Salary Advance
+                    </h2>
+                    <p className="text-[11px] text-slate-500">
+                      Amount, EMI & 4 guarantors
+                    </p>
+                  </div>
+
+                  <div className="mt-3 flex flex-col space-y-2.5">
+                    <div className="grid shrink-0 grid-cols-5 gap-2">
+                      <div className="col-span-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
+                        <label className="block font-mono text-[9px] font-semibold tracking-wider text-slate-400 uppercase">
+                          Amount (₹)
+                        </label>
+                        <input
+                          type="number"
+                          placeholder="5000"
+                          value={advanceAmount}
+                          onChange={(e) => setAdvanceAmount(e.target.value)}
+                          className="mt-0.5 block w-full border-0 bg-transparent p-0 font-mono text-sm font-bold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-0"
+                        />
+                      </div>
+
+                      <div className="col-span-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
+                        <label className="block font-mono text-[9px] font-semibold tracking-wider text-slate-400 uppercase">
+                          Reason
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Reason..."
+                          value={advanceReason}
+                          onChange={(e) => setAdvanceReason(e.target.value)}
+                          className="mt-0.5 block w-full border-0 bg-transparent p-0 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-0"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="shrink-0">
+                      <label className="font-mono text-[9px] font-semibold tracking-wider text-slate-400 uppercase">
+                        Repayment EMI
+                      </label>
+                      <div className="mt-1 grid grid-cols-3 gap-1.5">
+                        {([1, 2, 3] as const).map((months) => (
+                          <button
+                            key={months}
+                            type="button"
+                            onClick={() => setAdvanceEmi(months)}
+                            className={`rounded-lg border py-1.5 text-[11px] font-semibold transition ${
+                              advanceEmi === months
+                                ? 'border-[#090D16] bg-[#090D16] text-white shadow-2xs'
+                                : 'border-slate-200 bg-slate-50 text-slate-600'
+                            }`}
+                          >
+                            {months} {months === 1 ? 'Month' : 'Months'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col space-y-2">
+                      <div className="flex shrink-0 items-center justify-between">
+                        <p className="font-mono text-[9px] font-semibold tracking-wider text-slate-500 uppercase">
+                          Select 4 Guarantors
+                        </p>
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700">
+                          {selectedGuarantors.length}/4
+                        </span>
+                      </div>
+
+                      <div className="relative shrink-0">
+                        <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                        <input
+                          type="text"
+                          placeholder="Search name, ID or department..."
+                          value={guarantorSearch}
+                          onChange={(e) => setGuarantorSearch(e.target.value)}
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pl-8.5 pr-3 text-xs font-medium text-slate-900 outline-none focus:border-slate-900 focus:bg-white"
+                        />
+                      </div>
+
+                      <div className="max-h-[140px] space-y-1.5 overflow-y-auto pr-0.5">
+                        {myFilteredGuarantors.map((emp) => {
+                          const picked = selectedGuarantors.includes(emp.id);
+                          return (
+                            <button
+                              key={emp.id}
+                              type="button"
+                              disabled={emp.isLocked}
+                              onClick={() => toggleMyGuarantor(emp.id)}
+                              className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-[11px] transition ${
+                                emp.isLocked
+                                  ? 'cursor-not-allowed border-slate-100 bg-slate-50 text-slate-400'
+                                  : picked
+                                  ? 'border-emerald-500/40 bg-emerald-50/80 font-semibold text-emerald-950'
+                                  : 'border-slate-200/80 bg-white text-slate-800 hover:border-slate-300'
+                              }`}
+                            >
+                              <span className="truncate">
+                                <strong className="font-semibold">{emp.full_name}</strong>{' '}
+                                <span className="font-mono text-[10px] text-slate-400">({emp.emp_code})</span> · {emp.department}
+                              </span>
+                              <span className="shrink-0 pl-2 font-mono text-[10px] font-semibold">
+                                {emp.isLocked ? '🔒 BUSY' : picked ? '✓ PICKED' : '+ PICK'}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    disabled={isSubmitting || selectedGuarantors.length !== 4}
+                    onClick={async () => {
+                      setIsSubmitting(true);
+                      const res = await applyAdvanceAction({
+                        userId: currentUser.id,
+                        amount: Number(advanceAmount),
+                        reason: advanceReason,
+                        installments: advanceEmi,
+                        guarantorIds: selectedGuarantors,
+                      });
+                      setIsSubmitting(false);
+                      if (res.error) setMsg(res.error);
+                      else {
+                        setMsg(`Sent to 4 guarantors for approval! (${advanceEmi} EMI Selected)`);
+                        setAdvanceAmount(''); setAdvanceReason(''); setAdvanceEmi(3); setSelectedGuarantors([]);
+                        setMySubTab('home');
+                      }
+                    }}
+                    className="mt-3 w-full shrink-0 rounded-xl bg-[#090D16] py-3 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 active:scale-[0.99] disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
+                  >
+                    {isSubmitting ? 'Sending...' : 'Submit Advance Request'}
+                  </button>
+                </div>
+              )}
+
+              {/* VIEW 4: STORE FORM (EXACT MATCH) */}
+              {mySubTab === 'store' && (
+                <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+                  <div className="space-y-3">
+                    <div className="border-b border-slate-100 pb-2.5">
+                      <h2 className="text-sm font-bold tracking-tight text-slate-900">
+                        Store & IT Indent
+                      </h2>
+                      <p className="text-[11px] text-slate-500">
+                        Request uniforms, supplies or hardware repair
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
+                      <label className="block font-mono text-[9px] font-semibold tracking-wider text-slate-400 uppercase">
+                        Category
+                      </label>
+                      <select
+                        value={storeCat}
+                        onChange={(e) => setStoreCat(e.target.value as any)}
+                        className="mt-0.5 block min-h-[22px] w-full border-0 bg-transparent p-0 text-[13px] font-semibold text-slate-900 focus:outline-none focus:ring-0"
+                      >
+                        <option value="uniform">Uniform</option>
+                        <option value="stationery">Stationery</option>
+                        <option value="laptop_repair">IT / Repair</option>
+                        <option value="tools_other">Other</option>
+                      </select>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
+                      <label className="block font-mono text-[9px] font-semibold tracking-wider text-slate-400 uppercase">
+                        Item / Work Title
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Uniform Size L, Register..."
+                        value={storeTitle}
+                        onChange={(e) => setStoreTitle(e.target.value)}
+                        className="mt-0.5 block w-full border-0 bg-transparent p-0 text-[13px] font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-0"
+                      />
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 transition focus-within:border-slate-900 focus-within:bg-white">
+                      <label className="block font-mono text-[9px] font-semibold tracking-wider text-slate-400 uppercase">
+                        Details
+                      </label>
+                      <textarea
+                        rows={4}
+                        placeholder="Quantity, asset ID or remarks..."
+                        value={storeDesc}
+                        onChange={(e) => setStoreDesc(e.target.value)}
+                        className="mt-0.5 block w-full resize-none border-0 bg-transparent p-0 text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-0"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    disabled={isSubmitting || !storeTitle.trim()}
+                    onClick={async () => {
+                      setIsSubmitting(true);
+                      const res = await createStoreRequestAction({
+                        userId: currentUser.id,
+                        category: storeCat,
+                        title: storeTitle,
+                        description: storeDesc,
+                      });
+                      setIsSubmitting(false);
+                      if (res.error) setMsg(res.error);
+                      else {
+                        setMsg('Request sent to HR/MDO!');
+                        setStoreTitle(''); setStoreDesc('');
+                        setMySubTab('home');
+                      }
+                    }}
+                    className="mt-4 w-full shrink-0 rounded-xl bg-[#090D16] py-3 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 active:scale-[0.99] disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
+                  >
+                    {isSubmitting ? 'Sending...' : 'Submit Requirement'}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </main>
