@@ -974,15 +974,6 @@ export default function AdminDashboard({
               : [];
 
               const totalQueue = queueLeaves.length + queueAdvances.length + queueStore.length;
-              const presentPct = staffDirectory.length > 0
-              ? ((staffDirectory.length - onLeaveTodayCount) / staffDirectory.length) * 100
-              : 100;
-
-            const upcomingApprovedLeaves = allLeaves
-              .filter((l) => l.status === 'approved' && l.start_date > todayIST)
-              .sort((a, b) => a.start_date.localeCompare(b.start_date))
-              .slice(0, 3);
-
             const showLeaves = queueFilter === 'all' || queueFilter === 'leave';
             const showAdvances = queueFilter === 'all' || queueFilter === 'advance';
             const showStore = queueFilter === 'all' || queueFilter === 'store';
@@ -1041,7 +1032,7 @@ export default function AdminDashboard({
                 {/* Equal-Height 2-Column Workspace */}
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-stretch">
                   {/* Action Queue */}
-                  <section className={`${canSeeStaff ? 'lg:col-span-8' : 'lg:col-span-12'} flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs`}>
+                  <section className="lg:col-span-12 flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs">
                     <div>
                       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 px-4 py-3">
                         <div className="flex items-center gap-2">
@@ -1233,101 +1224,6 @@ export default function AdminDashboard({
                       </button>
                     </div>
                   </section>
-
-                  {/* Attendance Today & Upcoming Leaves */}
-                  {canSeeStaff && (
-                    <section className="lg:col-span-4 flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs">
-                      <div>
-                        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-                          <h2 className="text-xs font-semibold text-slate-900">Attendance Today</h2>
-                          <span className="font-mono text-[11px] font-semibold text-slate-700 tabular-nums">
-                            {presentPct.toFixed(1)}% active
-                          </span>
-                        </div>
-
-                        <div className="p-4 space-y-4">
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                            <div
-                              className="h-full rounded-full bg-emerald-500 transition-all"
-                              style={{ width: `${presentPct}%` }}
-                            />
-                          </div>
-
-                          <div className="divide-y divide-slate-100 border-y border-slate-100 text-xs">
-                            <div className="flex items-center justify-between py-2">
-                              <span className="flex items-center gap-2 text-slate-600">
-                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                Present on duty
-                              </span>
-                              <span className="font-mono font-semibold text-slate-900 tabular-nums">
-                                {Math.max(0, staffDirectory.length - onLeaveTodayCount)}
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between py-2">
-                              <span className="flex items-center gap-2 text-slate-600">
-                                <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
-                                On approved leave
-                              </span>
-                              <span className="font-mono font-semibold text-slate-900 tabular-nums">
-                                {onLeaveTodayCount}
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Absent Today */}
-                          <div className="space-y-1.5">
-                            <div className="text-[11px] font-medium text-slate-400">
-                              Absent Today
-                            </div>
-                            {onLeaveTodayList.length > 0 ? (
-                              onLeaveTodayList.slice(0, 4).map((l) => (
-                                <div key={`abs-${l.id}`} className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2 text-xs">
-                                  <div className="min-w-0">
-                                    <p className="font-medium text-slate-900 truncate">{l.applicant?.full_name}</p>
-                                    <p className="text-[11px] text-slate-500 truncate">
-                                      {l.applicant?.department} · {formatLeaveDuration(l)}
-                                    </p>
-                                  </div>
-                                  <span className="shrink-0 font-mono text-[10px] text-slate-500">
-                                    {l.end_date && l.end_date !== l.start_date ? `→ ${formatDate(l.end_date)}` : 'Today'}
-                                  </span>
-                                </div>
-                              ))
-                            ) : (
-                              <p className="text-[11px] text-slate-500 py-1">All employees present today.</p>
-                            )}
-                          </div>
-
-                          {/* Upcoming Approved Leaves */}
-                          {upcomingApprovedLeaves.length > 0 && (
-                            <div className="space-y-1.5 pt-1">
-                              <div className="text-[11px] font-medium text-slate-400">
-                                Upcoming Leaves
-                              </div>
-                              {upcomingApprovedLeaves.map((l) => (
-                                <div key={`up-${l.id}`} className="flex items-center justify-between rounded-lg bg-slate-50/70 px-3 py-1.5 text-[11px]">
-                                  <span className="font-medium text-slate-700 truncate">{l.applicant?.full_name}</span>
-                                  <span className="shrink-0 font-mono text-[10px] text-slate-500">
-                                    {formatDate(l.start_date)} ({l.days_count || 1}d)
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/40 px-4 py-2.5 text-[11px] text-slate-500">
-                        <span>{staffDirectory.length} total active staff</span>
-                        <button
-                          onClick={() => setTab('staff')}
-                          className="font-medium text-slate-700 hover:text-slate-950 transition"
-                        >
-                          Staff directory →
-                        </button>
-                      </div>
-                    </section>
-                  )}
                 </div>
               </div>
             );
