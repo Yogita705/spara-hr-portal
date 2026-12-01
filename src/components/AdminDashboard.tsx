@@ -728,14 +728,61 @@ export default function AdminDashboard({
                                 {l.reason ? `“${l.reason}”` : '—'}
                               </span>
                               {l.attachment_url && (
-                                <a
-                                  href={l.attachment_url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700 hover:bg-indigo-100 border border-indigo-200"
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    try {
+                                      const raw = l.attachment_url;
+                                      if (!raw) return;
+
+                                      // Handles Base64 PDFs and Images without 414 error or "Untitled" block
+                                      if (raw.startsWith('data:')) {
+                                        const parts = raw.split(',');
+                                        const mimeMatch = parts[0].match(/:(.*?);/);
+                                        const mime = mimeMatch ? mimeMatch[1] : 'application/pdf';
+                                        
+                                        // Strip whitespace/newlines to avoid atob decoding errors
+                                        const base64Data = parts[1].replace(/\s/g, '');
+                                        const bstr = atob(base64Data);
+                                        let n = bstr.length;
+                                        const u8arr = new Uint8Array(n);
+                                        while (n--) {
+                                          u8arr[n] = bstr.charCodeAt(n);
+                                        }
+
+                                        const blob = new Blob([u8arr], { type: mime });
+                                        const blobUrl = URL.createObjectURL(blob);
+
+                                        const link = document.createElement('a');
+                                        link.href = blobUrl;
+                                        link.target = '_blank';
+                                        link.rel = 'noopener noreferrer';
+                                        document.body.appendChild(link);
+                                        link.click();
+                                        document.body.removeChild(link);
+
+                                        setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+                                        return;
+                                      }
+
+                                      // Handles full HTTP/HTTPS web links
+                                      if (raw.startsWith('http://') || raw.startsWith('https://')) {
+                                        window.open(raw, '_blank', 'noopener,noreferrer');
+                                        return;
+                                      }
+
+                                      // Handles Supabase storage file keys
+                                      const fullUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/leave-attachments/${raw.replace(/^\/+/, '')}`;
+                                      window.open(fullUrl, '_blank', 'noopener,noreferrer');
+                                    } catch (err) {
+                                      console.error('Error opening file:', err);
+                                      alert('Unable to open attachment.');
+                                    }
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700 hover:bg-indigo-100 border border-indigo-200 cursor-pointer"
                                 >
                                   📎 View Attached Card/Slip
-                                </a>
+                                </button>
                               )}
                             </div>
                           </td>
