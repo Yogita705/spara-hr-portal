@@ -243,10 +243,6 @@ export default function MobileStaffView({
   const [attachment, setAttachment] = useState<string | null>(null);
   const [attachmentName, setAttachmentName] = useState('');
 
-  const isMarriage = reasonCategory.includes('Marriage') || reasonCategory.includes('Shaadi');
-  const isSick = reasonCategory.includes('Sick') || reasonCategory.includes('Doctor') || reasonCategory.includes('Tabiyat');
-  const isAttachmentRequired = isMarriage || isSick;
-
   const computedDays = () => {
     if (leaveType === 'half_day') return 0.5;
     if (leaveType === 'short_leave') return 0.5;
@@ -256,6 +252,10 @@ export default function MobileStaffView({
     const diff = Math.round((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24)) + 1;
     return diff > 0 ? diff : 1;
   };
+
+  const isMarriage = reasonCategory.includes('Marriage') || reasonCategory.includes('Shaadi');
+  const isSick = (reasonCategory.includes('Sick') || reasonCategory.includes('Doctor') || reasonCategory.includes('Tabiyat')) && computedDays() > 2;
+  const isAttachmentRequired = isMarriage || isSick;
 
   // Advance form
   const [advAmount, setAdvAmount] = useState('');

@@ -181,12 +181,6 @@ export default function AdminDashboard({
   const [leaveAttachment, setLeaveAttachment] = useState<string | null>(null);
   const [leaveAttachmentName, setLeaveAttachmentName] = useState('');
 
-  const isMyMarriage = leaveReasonCategory.includes('Marriage') || leaveReasonCategory.includes('Shaadi');
-  const isMySick = leaveReasonCategory.includes('Sick') || leaveReasonCategory.includes('Doctor') || leaveReasonCategory.includes('Bimari');
-  const isMyAttachmentRequired = isMyMarriage || isMySick;
-
-  const myRemainingLeaves = Math.max(0, Number(currentUser.annual_leave_quota) - Number(currentUser.leaves_used));
-
   const myComputedDays = () => {
     if (leaveType === 'half_day' || leaveType === 'short_leave') return 0.5;
     if (!startDate) return 1;
@@ -195,6 +189,12 @@ export default function AdminDashboard({
     const diff = Math.round((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24)) + 1;
     return diff > 0 ? diff : 1;
   };
+
+  const isMyMarriage = leaveReasonCategory.includes('Marriage') || leaveReasonCategory.includes('Shaadi');
+  const isMySick = (leaveReasonCategory.includes('Sick') || leaveReasonCategory.includes('Doctor') || leaveReasonCategory.includes('Bimari')) && myComputedDays() > 2;
+  const isMyAttachmentRequired = isMyMarriage || isMySick;
+
+  const myRemainingLeaves = Math.max(0, Number(currentUser.annual_leave_quota) - Number(currentUser.leaves_used));
 
   // Advance Form
   const [advanceAmount, setAdvanceAmount] = useState('');
