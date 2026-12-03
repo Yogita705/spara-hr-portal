@@ -625,6 +625,55 @@ export default function AdminDashboard({
     );
   };
 
+  const getLeaveStatusBadge = (l: any) => {
+    if (l.status === 'approved') {
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-100/90 px-2.5 py-1 text-[11px] font-bold text-emerald-800 shadow-2xs">
+          <span className="h-2 w-2 rounded-full bg-emerald-600" />
+          APPROVED
+        </span>
+      );
+    }
+    if (l.status === 'rejected') {
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-rose-300 bg-rose-100/90 px-2.5 py-1 text-[11px] font-bold text-rose-800 shadow-2xs">
+          <span className="h-2 w-2 rounded-full bg-rose-600" />
+          REJECTED
+        </span>
+      );
+    }
+    if (l.manager_status === 'approved') {
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-sky-300 bg-sky-100 px-2.5 py-1 text-[11px] font-bold text-sky-800 shadow-2xs">
+          <span className="h-2 w-2 rounded-full bg-sky-500 animate-ping" />
+          AWAITING MDO
+        </span>
+      );
+    }
+    if (l.manager_id && l.manager_status === 'pending') {
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800 shadow-2xs">
+          <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
+          AWAITING MANAGER
+        </span>
+      );
+    }
+    if (l.applicant?.boss_approval_only) {
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-purple-300 bg-purple-100 px-2.5 py-1 text-[11px] font-bold text-purple-800 shadow-2xs">
+          <span className="h-2 w-2 rounded-full bg-purple-500 animate-pulse" />
+          AWAITING BOSS
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800 shadow-2xs">
+        <span className="h-2 w-2 rounded-full bg-amber-500" />
+        PENDING REVIEW
+      </span>
+    );
+  };
+
   return (
     <div className="flex min-h-screen bg-[#F4F6F9] text-slate-900 font-sans antialiased selection:bg-slate-900 selection:text-white">
       {/* Mobile Dark Backdrop */}
@@ -1603,27 +1652,41 @@ export default function AdminDashboard({
                     )}
                   </div>
 
-                  <div className="grid grid-cols-3 sm:flex items-center rounded-lg border border-slate-200 bg-white p-1 text-[11px] font-semibold text-slate-600 shadow-2xs">
+                  <div className="inline-flex items-center rounded-lg bg-slate-100 p-0.5 text-xs font-medium text-slate-600">
                     <button
+                      type="button"
                       onClick={() => setFilterStatus('all')}
-                      className={`rounded-md py-1.5 sm:px-2.5 sm:py-1 text-center text-xs transition ${
-                        filterStatus === 'all' ? 'bg-slate-900 font-bold text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      className={`rounded-md px-3 py-1 text-xs transition ${
+                        filterStatus === 'all'
+                          ? 'bg-white font-medium text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      All ({allLeaves.length})
+                      All <span className="ml-1 text-[11px] text-slate-400 font-mono">{allLeaves.length}</span>
                     </button>
                     <button
+                      type="button"
                       onClick={() => setFilterStatus('pending')}
-                      className={`rounded-md py-1.5 sm:px-2.5 sm:py-1 text-center text-xs transition ${
-                        filterStatus === 'pending' ? 'bg-amber-600 font-bold text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      className={`rounded-md px-3 py-1 text-xs transition ${
+                        filterStatus === 'pending'
+                          ? 'bg-white font-medium text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      Pending ({pendingLeavesCount})
+                      Pending{' '}
+                      <span className={`ml-1 rounded px-1.5 py-0.2 font-mono text-[10px] font-semibold ${
+                        pendingLeavesCount > 0 ? 'bg-amber-100 text-amber-800' : 'text-slate-400'
+                      }`}>
+                        {pendingLeavesCount}
+                      </span>
                     </button>
                     <button
+                      type="button"
                       onClick={() => setFilterStatus('resolved')}
-                      className={`rounded-md py-1.5 sm:px-2.5 sm:py-1 text-center text-xs transition ${
-                        filterStatus === 'resolved' ? 'bg-slate-900 font-bold text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      className={`rounded-md px-3 py-1 text-xs transition ${
+                        filterStatus === 'resolved'
+                          ? 'bg-white font-medium text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
                       Resolved
@@ -1666,7 +1729,7 @@ export default function AdminDashboard({
                               💬 Note Sent
                             </span>
                           )}
-                          {statusBadge(l.status)}
+                          {getLeaveStatusBadge(l)}
                           <ChevronRight className={`h-4 w-4 text-slate-400 transition-transform ${isOpen ? 'rotate-90 text-slate-700' : ''}`} />
                         </div>
                       </button>
@@ -1848,20 +1911,20 @@ export default function AdminDashboard({
               </div>
 
               {/* Desktop View: Excel-Style Data Table Grid */}
-              <div className="hidden sm:block max-h-[calc(100dvh-210px)] overflow-auto border-t border-slate-200">
-                <table className="w-full border-collapse text-left text-xs [&_th]:border-r [&_th]:border-slate-200/90 [&_th:last-child]:border-r-0 [&_td]:border-r [&_td]:border-slate-200/80 [&_td:last-child]:border-r-0">
-                <thead className="sticky top-0 z-10 border-b-2 border-slate-300/80 bg-slate-100/95 backdrop-blur-md text-[11px] font-bold uppercase tracking-wider text-slate-700">
+              <div className="hidden sm:block max-h-[calc(100dvh-210px)] overflow-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                  <thead className="sticky top-0 z-10 border-b-2 border-slate-300 bg-slate-100/95 text-[11px] font-bold uppercase tracking-wider text-slate-700 [&_th]:border-r [&_th]:border-slate-200 [&_th:last-child]:border-r-0">
                     <tr>
-                      <th className="px-3.5 py-2.5">Employee</th>
-                      <th className="px-3.5 py-2.5">Leave Period</th>
-                      <th className="px-3.5 py-2.5">Type &amp; Duration</th>
-                      <th className="px-3.5 py-2.5">Reason</th>
-                      <th className="px-3.5 py-2.5">Notes</th>
-                      <th className="px-3.5 py-2.5 text-center">Status</th>
-                      <th className="px-3.5 py-2.5 text-right">Review Action</th>
+                      <th className="px-3.5 py-2.5 bg-slate-100">Employee</th>
+                      <th className="px-3.5 py-2.5 bg-slate-100">Leave Period</th>
+                      <th className="px-3.5 py-2.5 bg-slate-100">Duration</th>
+                      <th className="px-3.5 py-2.5 bg-slate-100">Reason &amp; Attachment</th>
+                      <th className="px-3.5 py-2.5 bg-slate-100">Notes</th>
+                      <th className="px-3.5 py-2.5 text-center bg-slate-100">Status</th>
+                      <th className="px-3.5 py-2.5 text-right bg-slate-100">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200/90 bg-white">
+                  <tbody className="divide-y divide-slate-200 bg-white [&_td]:border-r [&_td]:border-slate-200/80 [&_td:last-child]:border-r-0">
                     {filteredLeaves.map((l, idx) => {
                       const totalQuota = Number(l.applicant?.annual_leave_quota || 18);
                       const used = Number(l.applicant?.leaves_used || 0);
@@ -1903,28 +1966,28 @@ export default function AdminDashboard({
                           )}
                           {!hideCollapsedRow && (
                             <tr
-                            className={`transition ${
+                            className={`transition-colors ${
                               isResolved
-                                ? 'bg-slate-50/60 hover:bg-sky-50/40'
-                                : 'even:bg-slate-50/40 hover:bg-sky-50/50'
+                                ? 'bg-slate-50/70 hover:bg-blue-50/50'
+                                : 'even:bg-slate-50/40 hover:bg-blue-50/60'
                             }`}
                           >
                           {/* Col 1: Employee */}
-                          <td className="px-4 py-3.5 max-w-[220px]">
+                          <td className="px-4 py-3.5 max-w-[240px]">
                             <button
                               type="button"
                               onClick={() => openEmployeeHistory(l.applicant, l.user_id)}
-                              className="group flex items-center gap-2.5 text-left min-w-0 w-full"
+                              className="group flex items-center gap-3 text-left min-w-0 w-full"
                               title="View full employee history"
                             >
-                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 font-bold text-[11px] text-white group-hover:bg-emerald-700 transition">
+                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700 font-medium text-[11px] ring-1 ring-slate-200/80 group-hover:ring-slate-400 group-hover:bg-slate-200/70 transition">
                                 {getInitials(l.applicant?.full_name)}
                               </div>
                               <div className="min-w-0">
-                                <div className="font-bold text-slate-900 truncate group-hover:text-emerald-700 group-hover:underline underline-offset-2">
+                                <div className="text-[13px] font-extrabold text-slate-950 truncate tracking-tight group-hover:text-emerald-700 group-hover:underline underline-offset-2">
                                   {l.applicant?.full_name}
                                 </div>
-                                <div className="text-[11px] text-slate-500 font-mono truncate">
+                                <div className="text-[11px] font-semibold text-slate-500 font-mono truncate">
                                   {l.applicant?.emp_code} • {l.applicant?.department}
                                 </div>
                               </div>
@@ -1945,14 +2008,14 @@ export default function AdminDashboard({
                             )}
                           </td>
 
-                          {/* Col 3: Type & Duration */}
-                          <td className="px-4 py-3.5 whitespace-nowrap">
-                            <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100/90 px-2 py-0.5 font-mono text-[11px] font-semibold tracking-tight text-slate-800 shadow-2xs">
+                          {/* Col 3: Type & Duration (Clean Duration Chip, No "Full Day") */}
+                          <td className="px-3.5 py-3 whitespace-nowrap">
+                            <span className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 font-mono text-[11px] font-bold text-blue-700 shadow-2xs">
                               {formatLeaveDuration(l)}
                             </span>
                             {l.type === 'short_leave' && l.start_time && (
-                              <div className="mt-1 font-mono text-[10px] font-medium text-slate-500">
-                                {l.start_time} → {l.end_time}
+                              <div className="mt-0.5 font-mono font-semibold text-[10px] text-indigo-600">
+                                {l.start_time} – {l.end_time}
                               </div>
                             )}
                           </td>
@@ -1965,56 +2028,57 @@ export default function AdminDashboard({
                               </span>
                               {l.attachment_url && (
                                 <button
-                                  type="button"
-                                  onClick={() => {
-                                    try {
-                                      const raw = l.attachment_url;
-                                      if (!raw) return;
+                                type="button"
+                                onClick={() => {
+                                  try {
+                                    const raw = l.attachment_url;
+                                    if (!raw) return;
 
-                                      if (raw.startsWith('data:')) {
-                                        const parts = raw.split(',');
-                                        const mimeMatch = parts[0].match(/:(.*?);/);
-                                        const mime = mimeMatch ? mimeMatch[1] : 'application/pdf';
-                                        const base64Data = parts[1].replace(/\s/g, '');
-                                        const bstr = atob(base64Data);
-                                        let n = bstr.length;
-                                        const u8arr = new Uint8Array(n);
-                                        while (n--) u8arr[n] = bstr.charCodeAt(n);
-                                        const blob = new Blob([u8arr], { type: mime });
-                                        const blobUrl = URL.createObjectURL(blob);
-                                        const link = document.createElement('a');
-                                        link.href = blobUrl;
-                                        link.target = '_blank';
-                                        link.rel = 'noopener noreferrer';
-                                        document.body.appendChild(link);
-                                        link.click();
-                                        document.body.removeChild(link);
-                                        setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
-                                        return;
-                                      }
-
-                                      if (raw.startsWith('http://') || raw.startsWith('https://')) {
-                                        window.open(raw, '_blank', 'noopener,noreferrer');
-                                        return;
-                                      }
-
-                                      const fullUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/leave-attachments/${raw.replace(/^\/+/, '')}`;
-                                      window.open(fullUrl, '_blank', 'noopener,noreferrer');
-                                    } catch (err) {
-                                      console.error('Error opening file:', err);
-                                      alert('Unable to open attachment.');
+                                    if (raw.startsWith('data:')) {
+                                      const parts = raw.split(',');
+                                      const mimeMatch = parts[0].match(/:(.*?);/);
+                                      const mime = mimeMatch ? mimeMatch[1] : 'application/pdf';
+                                      const base64Data = parts[1].replace(/\s/g, '');
+                                      const bstr = atob(base64Data);
+                                      let n = bstr.length;
+                                      const u8arr = new Uint8Array(n);
+                                      while (n--) u8arr[n] = bstr.charCodeAt(n);
+                                      const blob = new Blob([u8arr], { type: mime });
+                                      const blobUrl = URL.createObjectURL(blob);
+                                      const link = document.createElement('a');
+                                      link.href = blobUrl;
+                                      link.target = '_blank';
+                                      link.rel = 'noopener noreferrer';
+                                      document.body.appendChild(link);
+                                      link.click();
+                                      document.body.removeChild(link);
+                                      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+                                      return;
                                     }
-                                  }}
-                                  className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700 hover:bg-indigo-100 border border-indigo-200 cursor-pointer"
-                                >
-                                  📎 View File
-                                </button>
+
+                                    if (raw.startsWith('http://') || raw.startsWith('https://')) {
+                                      window.open(raw, '_blank', 'noopener,noreferrer');
+                                      return;
+                                    }
+
+                                    const fullUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/leave-attachments/${raw.replace(/^\/+/, '')}`;
+                                    window.open(fullUrl, '_blank', 'noopener,noreferrer');
+                                  } catch (err) {
+                                    console.error('Error opening file:', err);
+                                    alert('Unable to open attachment.');
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700 shadow-2xs hover:bg-indigo-100 hover:border-indigo-300 transition"
+                              >
+                                <FileText className="h-3 w-3 text-indigo-600" />
+                                <span>View File</span>
+                              </button>
                               )}
                             </div>
                           </td>
 
-                          {/* Col 6: Dedicated Notes / Discussion Column */}
-                          <td className="px-3.5 py-3.5 max-w-[210px]">
+                          {/* Col 5: Professional Enterprise Notes */}
+                          <td className="px-3.5 py-2.5 max-w-[200px]">
                             {(() => {
                               const notes = parseLeaveNotes(l.remarks);
                               if (notes.length === 0) {
@@ -2025,11 +2089,11 @@ export default function AdminDashboard({
                                       setActiveAction({ id: l.id, type: 'remark', applicantName: l.applicant?.full_name });
                                       setActionInput('');
                                     }}
-                                    className="inline-flex items-center gap-1 rounded-md border border-dashed border-slate-300 bg-slate-50/60 px-2 py-1 text-[11px] font-medium text-slate-500 hover:border-slate-400 hover:bg-slate-100 hover:text-slate-800 transition"
+                                    className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition"
                                     title="Add note"
                                   >
-                                    <MessageSquareText className="h-3 w-3 text-slate-400" />
-                                    <span>+ Note</span>
+                                    <MessageSquareText className="h-3.5 w-3.5 text-slate-400" />
+                                    <span>Add note</span>
                                   </button>
                                 );
                               }
@@ -2041,68 +2105,116 @@ export default function AdminDashboard({
                                     setActiveAction({ id: l.id, type: 'remark', applicantName: l.applicant?.full_name });
                                     setActionInput('');
                                   }}
-                                  className="group flex w-full flex-col items-start rounded-lg border border-slate-200/90 bg-slate-50/80 p-2 text-left transition hover:border-indigo-300 hover:bg-indigo-50/40 shadow-2xs"
-                                  title="Click to view full thread / reply"
+                                  className="inline-flex max-w-[190px] items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-left text-[11px] font-medium text-slate-700 shadow-2xs hover:border-slate-300 hover:bg-slate-50 transition"
+                                  title="Click to view notes"
                                 >
-                                  <div className="flex w-full items-center justify-between gap-1 text-[10px]">
-                                    <span className="font-semibold text-slate-700 truncate">{latest.sender}</span>
-                                    <span className="rounded bg-indigo-100 px-1 py-0.2 font-mono text-[9px] font-bold text-indigo-700">
-                                      {notes.length} {notes.length === 1 ? 'note' : 'notes'}
-                                    </span>
-                                  </div>
-                                  <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-600 group-hover:text-slate-900 leading-tight">
-                                    &ldquo;{latest.text}&rdquo;
-                                  </p>
+                                  <MessageSquareText className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
+                                  <span className="truncate">{latest.text}</span>
+                                  <span className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.2 font-mono text-[9px] font-bold text-slate-600 border border-slate-200">
+                                    {notes.length}
+                                  </span>
                                 </button>
                               );
                             })()}
                           </td>
 
-                          {/* Col 7: Status */}
-                          <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                            <div className="flex flex-col items-center gap-1.5">
-                              {statusBadge(l.status)}
+{/* Col 6: Clean Status + Hover Audit Trail */}
+<td className="px-4 py-3.5 text-center whitespace-nowrap">
+                            <div className="group relative inline-flex flex-col items-center">
+                              {/* Sleek status trigger */}
+                              <div className="flex items-center justify-center cursor-pointer">
+                                {getLeaveStatusBadge(l)}
+                              </div>
 
-                              {l.manager_status === 'approved' && (
-                                <div className="inline-flex flex-col items-center rounded-lg border border-emerald-500/25 bg-emerald-50/70 px-2 py-1 shadow-2xs">
-                                  <div className="flex items-center gap-1 font-mono text-[10px] font-bold text-emerald-800">
-                                    <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-600 text-[8px] font-black text-white">
+                              {/* Floating Zomato-Style Audit Popover (Opens Downward to avoid clipping) */}
+                              <div className="pointer-events-none opacity-0 group-hover:opacity-100 group-hover:pointer-events-auto transition-all duration-150 absolute top-full left-1/2 -translate-x-1/2 mt-1.5 w-64 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xl ring-1 ring-slate-900/10 text-left z-50">
+                                <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-2">
+                                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">
+                                    Approval Trail
+                                  </span>
+                                  <span className="text-[10px] font-mono font-semibold text-slate-600">
+                                    {formatLeaveDuration(l)}
+                                  </span>
+                                </div>
+
+                                <div className="space-y-1.5 text-xs">
+                                  {/* Step 1: Applied */}
+                                  <div className="flex items-start gap-2">
+                                    <span className="mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-[8px] font-bold text-white">
                                       ✓
                                     </span>
-                                    <span>Senior Endorsed</span>
+                                    <div className="min-w-0">
+                                      <p className="font-semibold text-slate-800">Applied by Staff</p>
+                                      <p className="text-[10px] font-mono text-slate-400">{formatAppliedAt(l.created_at)}</p>
+                                    </div>
                                   </div>
-                                  <span className="text-[10px] font-semibold text-slate-700">
-                                    {staffDirectory.find((s) => s.id === l.manager_id)?.full_name || 'Reporting Senior'}
-                                  </span>
-                                  {l.manager_reviewed_at && (
-                                    <span className="font-mono text-[9px] text-slate-400">
-                                      {formatAppliedAt(l.manager_reviewed_at)}
-                                    </span>
-                                  )}
-                                </div>
-                              )}
 
-                              {l.status !== 'pending' && getApproverName(l) && (
-                                <div className="text-[10px] font-medium text-slate-500">
-                                  by <strong className="text-slate-700">{getApproverName(l)}</strong>
+                                  {/* Connecting Bar */}
+                                  <div className="ml-1.5 h-2 w-0.5 bg-slate-200" />
+
+                                  {/* Step 2: Senior Manager */}
+                                  {l.manager_id && (
+                                    <>
+                                      <div className="flex items-start gap-2">
+                                        <span className={`mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full text-[8px] font-bold ${
+                                          l.manager_status === 'approved' ? 'bg-emerald-500 text-white' : 'bg-amber-100 text-amber-700'
+                                        }`}>
+                                          {l.manager_status === 'approved' ? '✓' : '•'}
+                                        </span>
+                                        <div className="min-w-0">
+                                          <p className="font-semibold text-slate-800">
+                                            {staffDirectory.find((s) => s.id === l.manager_id)?.full_name || 'Senior Manager'}
+                                          </p>
+                                          <p className="text-[10px] font-mono text-slate-400">
+                                            {l.manager_status === 'approved'
+                                              ? `Endorsed · ${formatAppliedAt(l.manager_reviewed_at)}`
+                                              : 'Awaiting Endorsement'}
+                                          </p>
+                                        </div>
+                                      </div>
+                                      <div className="ml-1.5 h-2 w-0.5 bg-slate-200" />
+                                    </>
+                                  )}
+
+                                  {/* Step 3: Final MDO */}
+                                  <div className="flex items-start gap-2">
+                                    <span className={`mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full text-[8px] font-bold ${
+                                      l.status === 'approved'
+                                        ? 'bg-emerald-500 text-white'
+                                        : l.status === 'rejected'
+                                        ? 'bg-rose-500 text-white'
+                                        : 'bg-slate-200 text-slate-600'
+                                    }`}>
+                                      {l.status === 'approved' ? '✓' : l.status === 'rejected' ? '✕' : '•'}
+                                    </span>
+                                    <div className="min-w-0">
+                                      <p className="font-semibold text-slate-800">MDO Final Sign-off</p>
+                                      <p className="text-[10px] font-mono text-slate-400">
+                                        {l.status === 'pending'
+                                          ? 'Awaiting MDO Sign-off'
+                                          : getApproverName(l)
+                                          ? `By ${getApproverName(l)}`
+                                          : 'Closed'}
+                                      </p>
+                                    </div>
+                                  </div>
                                 </div>
-                              )}
+                              </div>
                             </div>
                           </td>
-
                           {/* Col 7: Actions */}
                           <td className="px-4 py-3.5 text-right whitespace-nowrap">
                             {l.status === 'pending' && l.manager_status === 'pending' ? (
-                              <span className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
-                                ⏳ Senior: {staffDirectory.find((s) => s.id === l.manager_id)?.full_name || 'Manager'}
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 ring-1 ring-amber-200/60">
+                                Awaiting {staffDirectory.find((s) => s.id === l.manager_id)?.full_name?.split(' ')[0] || 'Manager'}
                               </span>
                             ) : l.status === 'pending' && l.applicant?.specific_approver_id && l.applicant?.specific_approver_id !== currentUser.id ? (
-                              <span className="inline-flex items-center gap-1 rounded-lg border border-purple-200 bg-purple-50 px-2.5 py-1 text-[11px] font-semibold text-purple-800">
-                                🔒 {staffDirectory.find((s) => s.id === l.applicant?.specific_approver_id)?.full_name || 'Approver'} Only
+                              <span className="inline-flex items-center gap-1 rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-medium text-purple-700 ring-1 ring-purple-200/60">
+                                Assigned Approver Only
                               </span>
                             ) : l.status === 'pending' && l.applicant?.boss_approval_only && currentUser.role !== 'boss' ? (
-                              <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
-                                🔒 Boss Only
+                              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                                Boss Only
                               </span>
                             ) : l.status === 'pending' && l.user_id !== currentUser.id ? (
                               <div className="flex items-center justify-end gap-1.5">
@@ -2111,19 +2223,18 @@ export default function AdminDashboard({
                                     setActiveAction({ id: l.id, type: 'reject', applicantName: l.applicant?.full_name });
                                     setActionInput('');
                                   }}
-                                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 transition shadow-2xs"
+                                  className="h-7 px-2.5 rounded-md border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 hover:border-rose-300 text-[11px] font-bold shadow-2xs transition active:scale-95"
                                   title="Reject with Reason"
                                 >
-                                  <X className="h-3.5 w-3.5 text-slate-400 hover:text-rose-600" />
-                                  <span>Reject</span>
+                                  Reject
                                 </button>
 
                                 <button
                                   disabled={busyId === l.id}
                                   onClick={() => setActiveAction({ id: l.id, type: 'approve', applicantName: l.applicant?.full_name, module: 'leave', detail: `${formatDate(l.start_date)} (${formatLeaveDuration(l)})` })}
-                                  className="inline-flex items-center gap-1.5 rounded-md bg-zinc-900 px-3 py-1 text-[11px] font-medium text-white shadow-2xs hover:bg-zinc-800 transition active:scale-95 disabled:opacity-50"
+                                  className="h-7 px-3 rounded-md bg-emerald-600 text-white hover:bg-emerald-500 text-[11px] font-bold shadow-sm shadow-emerald-600/30 transition active:scale-95 disabled:opacity-50 inline-flex items-center gap-1"
                                 >
-                                  <Check className="h-3 w-3 text-emerald-400" />
+                                  <Check className="h-3 w-3 stroke-[3]" />
                                   <span>{busyId === l.id ? 'Saving...' : 'Approve'}</span>
                                 </button>
                               </div>
@@ -2583,7 +2694,7 @@ export default function AdminDashboard({
                                 </p>
                               </button>
                               <div className="flex flex-col items-end shrink-0">
-                                {statusBadge(l.status)}
+                                {getLeaveStatusBadge(l)}
                                 {getApproverName(l) && (
                                   <span className="mt-0.5 text-[10px] text-slate-500">
                                     by <strong className="text-slate-700">{getApproverName(l)}</strong>
@@ -2695,7 +2806,7 @@ export default function AdminDashboard({
                                   </div>
                                 </td>
                                 <td className="px-3.5 py-3 text-center whitespace-nowrap">
-                                  {statusBadge(l.status)}
+                                  {getLeaveStatusBadge(l)}
                                   {getApproverName(l) && (
                                     <div className="mt-1 text-[10px] text-slate-500">
                                       by <strong className="text-slate-700">{getApproverName(l)}</strong>
@@ -3251,7 +3362,7 @@ export default function AdminDashboard({
                               </div>
                               <div className="flex items-center gap-1.5 shrink-0">
                                 <div className="flex flex-col items-end">
-                                  {statusBadge(l.status)}
+                                  {getLeaveStatusBadge(l)}
                                   {l.status !== 'pending' && getApproverName(l) && (
                                     <span className="mt-0.5 text-[10px] text-slate-500">
                                       by <strong className="text-slate-700">{getApproverName(l)}</strong>
@@ -4401,7 +4512,7 @@ export default function AdminDashboard({
                             </span>
                             <span className="text-[11px] text-slate-500">· {formatLeaveDuration(l)}</span>
                           </div>
-                          {statusBadge(l.status)}
+                          {getLeaveStatusBadge(l)}
                         </div>
                         {l.reason && (
                           <p className="text-xs text-slate-700 break-words">{formatReason(l.reason)}</p>
