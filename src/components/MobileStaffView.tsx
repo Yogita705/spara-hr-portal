@@ -12,6 +12,7 @@ import {
   respondGuarantorAction,
   createStoreRequestAction,
   markNotificationsReadAction,
+  managerReviewLeaveAction,
 } from '@/app/actions/hr-actions';
 import { logoutAction } from '@/app/actions/auth-actions';
 
@@ -31,6 +32,7 @@ export default function MobileStaffView({
   myStoreRequests,
   guarantorRequests,
   notifications,
+  teamLeaveRequests = [],
 }: {
   currentUser: { id: string; full_name: string; emp_code: string; annual_leave_quota: number; leaves_used: number; role: string; preferred_lang?: string };
   allEmployees: Employee[];
@@ -39,6 +41,7 @@ export default function MobileStaffView({
   myStoreRequests: any[];
   guarantorRequests: any[];
   notifications: any[];
+  teamLeaveRequests?: any[];
 }) {
   const [activeTab, setActiveTab] = useState<'home' | 'leave' | 'advance' | 'store' | 'alerts'>('home');
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -478,6 +481,57 @@ export default function MobileStaffView({
         {message && (
           <div className={`rounded-xl p-3 text-sm font-semibold ${message.type === 'ok' ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900'}`}>
             {message.text}
+          </div>
+        )}
+
+        {/* TEAM LEAVE APPROVAL BANNER (FOR REPORTING MANAGERS / SENIORS) */}
+        {teamLeaveRequests.length > 0 && (
+          <div className="rounded-2xl border-2 border-sky-400 bg-sky-50 p-4 shadow-sm">
+            <div className="mb-2 flex items-center gap-2 font-bold text-sky-950">
+              <Calendar className="h-5 w-5 text-sky-700" /> Team Leave Approval ({teamLeaveRequests.length})
+            </div>
+            {teamLeaveRequests.map((tl) => {
+              const app = Array.isArray(tl.applicant) ? tl.applicant[0] : tl.applicant;
+              return (
+                <div key={tl.id} className="mt-2 rounded-xl bg-white p-3 shadow-sm space-y-2">
+                  <p className="text-xs text-slate-800 leading-relaxed">
+                    <strong>{app?.full_name}</strong> ({app?.emp_code}) applied for{' '}
+                    <strong>{formatLeaveDuration(tl)}</strong> leave on{' '}
+                    <strong>{formatDate(tl.start_date)}</strong>
+                    {tl.end_date && tl.end_date !== tl.start_date ? ` → ${formatDate(tl.end_date)}` : ''}.
+                    {tl.reason ? ` Reason: ${tl.reason}` : ''}
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      disabled={busy}
+                      onClick={async () => {
+                        setBusy(true);
+                        const res = await managerReviewLeaveAction(tl.id, currentUser.id, true);
+                        setBusy(false);
+                        setMessage(res.error ? { type: 'err', text: res.error } : { type: 'ok', text: `Forwarded ${app?.full_name}'s leave to MDO!` });
+                        router.refresh();
+                      }}
+                      className="flex-1 rounded-xl bg-emerald-600 py-2 text-xs font-bold text-white disabled:opacity-50"
+                    >
+                      Yes · Forward to MDO
+                    </button>
+                    <button
+                      disabled={busy}
+                      onClick={async () => {
+                        setBusy(true);
+                        const res = await managerReviewLeaveAction(tl.id, currentUser.id, false);
+                        setBusy(false);
+                        setMessage(res.error ? { type: 'err', text: res.error } : { type: 'ok', text: `Rejected ${app?.full_name}'s leave.` });
+                        router.refresh();
+                      }}
+                      className="flex-1 rounded-xl bg-rose-600 py-2 text-xs font-bold text-white disabled:opacity-50"
+                    >
+                      No · Reject
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
 

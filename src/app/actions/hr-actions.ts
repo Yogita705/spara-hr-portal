@@ -19,6 +19,12 @@ export async function applyLeaveAction(formData: {
     return { error: 'Short leave ke liye Start Time aur End Time select karein.' };
   }
 
+  const { data: applicant } = await supabaseAdmin
+    .from('employees')
+    .select('full_name, reporting_manager_id')
+    .eq('id', formData.userId)
+    .single();
+
   const insertData: any = {
     user_id: formData.userId,
     type: formData.type,
@@ -28,6 +34,8 @@ export async function applyLeaveAction(formData: {
     reason: formData.reason,
     start_time: formData.startTime || null,
     end_time: formData.endTime || null,
+    manager_id: applicant?.reporting_manager_id || null,
+    manager_status: applicant?.reporting_manager_id ? 'pending' : 'not_required',
   };
 
   if (formData.attachmentUrl) {
@@ -37,6 +45,14 @@ export async function applyLeaveAction(formData: {
   const { error } = await supabaseAdmin.from('leave_requests').insert(insertData);
 
   if (error) return { error: error.message };
+
+  if (applicant?.reporting_manager_id) {
+    await supabaseAdmin.from('notifications').insert({
+      user_id: applicant.reporting_manager_id,
+      title: '📋 Team Leave Approval Needed',
+      message: `${applicant.full_name} ne ${formData.daysCount} din ki leave apply ki hai (${formData.startDate}). Kripya Yes/No karein.`,
+    });
+  }
   revalidatePath('/');
   revalidatePath('/dashboard');
   return { success: true };
@@ -49,8 +65,28 @@ export async function reviewLeaveAction(
   remarks?: string
 ) {
   const { data: reviewer } = await supabaseAdmin.from('employees').select('role, full_name').eq('id', reviewerId).single();
-  if (!reviewer || !['hr_mdo', 'boss'].includes(reviewer.role)) {
+  if (!reviewer || !['hr_mdo', 'boss', 'accounts'].includes(reviewer.role)) {
     return { error: 'Only MDO or Boss can approve/reject leaves.' };
+  }
+
+  const { data: existingLeave } = await supabaseAdmin
+    .from('leave_requests')
+    .select('manager_status, applicant:employees!leave_requests_user_id_fkey(boss_approval_only, specific_approver_id)')
+    .eq('id', leaveId)
+    .single();
+
+  const applicantMeta = Array.isArray(existingLeave?.applicant)
+    ? existingLeave?.applicant[0]
+    : existingLeave?.applicant;
+
+  if (existingLeave?.manager_status === 'pending') {
+    return { error: 'Waiting for Senior (Reporting Manager) Yes/No first.' };
+  }
+  if (applicantMeta?.specific_approver_id && applicantMeta.specific_approver_id !== reviewerId) {
+    return { error: 'You are not authorized to approve this leave. It is designated to a specific approver.' };
+  }
+  if (applicantMeta?.boss_approval_only && reviewer.role !== 'boss') {
+    return { error: 'Only Boss (Prabh Sir / Abhipriya Mam) can approve or reject this leave.' };
   }
 
   // 1. Atomically claim & update ONLY if status is still 'pending' (prevents double-tap / concurrent double quota cut)
@@ -150,8 +186,8 @@ export async function bossReviewAdvanceAction(
   remarks?: string
 ) {
   const { data: reviewer } = await supabaseAdmin.from('employees').select('role, full_name').eq('id', bossId).single();
-  if (!reviewer || !['boss', 'hr_mdo'].includes(reviewer.role)) {
-    return { error: 'Only Channi Sir (Boss) or HR/MDO (Emergency) can review advances.' };
+  if (!reviewer || !['boss', 'hr_mdo', 'accounts'].includes(reviewer.role)) {
+    return { error: 'Only MD (Boss) or HR/MDO (Emergency) can review advances.' };
   }
 
   const newStatus = approve ? 'approved_for_accounts' : 'rejected_by_boss';
@@ -179,7 +215,7 @@ export async function bossReviewAdvanceAction(
       .eq('advance_id', advanceId);
   }
 
-  const reviewerTitle = reviewer.role === 'boss' ? 'Channi Sir' : `${reviewer.full_name} (HR/MDO Emergency)`;
+  const reviewerTitle = reviewer.full_name;
   await supabaseAdmin.from('notifications').insert({
     user_id: adv.user_id,
     title: approve ? '✅ Advance Sanctioned (Approved)' : '❌ Advance Mana Kar Diya Gaya Hai',
@@ -195,7 +231,7 @@ export async function bossReviewAdvanceAction(
 
 export async function accountsSettleAdvanceAction(advanceId: string, accountsUserId: string) {
   const { data: acc } = await supabaseAdmin.from('employees').select('role').eq('id', accountsUserId).single();
-  if (!acc || !['accounts', 'boss'].includes(acc.role)) {
+  if (!acc || !['accounts', 'boss', 'hr_mdo'].includes(acc.role)) {
     return { error: 'Only Accounts or Boss can settle advances.' };
   }
 
@@ -257,7 +293,10 @@ export async function updateStoreStatusAction(
   nextStatus: 'approved_to_store' | 'rejected_by_mdo' | 'issued_completed'
 ) {
   const { data: actor } = await supabaseAdmin.from('employees').select('role').eq('id', actorId).single();
-  const allowedRoles = nextStatus === 'issued_completed' ? ['store', 'boss'] : ['hr_mdo', 'boss'];
+  const allowedRoles =
+  nextStatus === 'issued_completed'
+    ? ['store', 'boss', 'hr_mdo', 'accounts']
+    : ['hr_mdo', 'boss', 'accounts'];
   if (!actor || !allowedRoles.includes(actor.role)) {
     return { error: 'You are not authorized for this store action.' };
   }
@@ -328,7 +367,7 @@ export async function updateEmployeeRoleAction(
     .eq('id', actorId)
     .single();
 
-  if (!actor || actor.role !== 'boss') {
+    if (!actor || !['boss', 'hr_mdo', 'accounts'].includes(actor.role)) {
     return { error: 'Only MD can change authority roles.' };
   }
 
@@ -354,7 +393,7 @@ export async function sendLeaveRemarkAction(
     .eq('id', reviewerId)
     .single();
 
-  if (!reviewer || !['hr_mdo', 'boss'].includes(reviewer.role)) {
+    if (!reviewer || !['hr_mdo', 'boss', 'accounts'].includes(reviewer.role)) {
     return { error: 'Only MDO or Boss can add remarks.' };
   }
 
@@ -391,9 +430,26 @@ export async function revertLeaveApprovalAction(
     .eq('id', actorId)
     .single();
 
-  if (!actor || !['hr_mdo', 'boss'].includes(actor.role)) {
+    if (!actor || !['hr_mdo', 'boss', 'accounts'].includes(actor.role)) {
     return { error: 'Only MDO or Boss can revoke approvals.' };
   }
+
+  const { data: existingLeave } = await supabaseAdmin
+    .from('leave_requests')
+    .select('applicant:employees!leave_requests_user_id_fkey(boss_approval_only, specific_approver_id)')
+    .eq('id', leaveId)
+    .single();
+
+  const applicantMeta = Array.isArray(existingLeave?.applicant)
+    ? existingLeave?.applicant[0]
+    : existingLeave?.applicant;
+
+    if (applicantMeta?.specific_approver_id && applicantMeta.specific_approver_id !== actorId) {
+      return { error: 'Only the designated specific approver can revoke this approval.' };
+    }
+    if (applicantMeta?.boss_approval_only && actor.role !== 'boss') {
+      return { error: 'Only Boss can revoke this approval.' };
+    }
 
   // 2. Atomically revert ONLY if currently 'approved' (prevents double quota refund)
   const { data: leave, error: revertErr } = await supabaseAdmin
@@ -437,5 +493,57 @@ await supabaseAdmin.from('notifications').insert({
 
   revalidatePath('/dashboard');
   revalidatePath('/');
+  return { success: true };
+}
+
+export async function managerReviewLeaveAction(
+  leaveId: string,
+  managerId: string,
+  approve: boolean,
+  remarks?: string
+) {
+  const { data: manager } = await supabaseAdmin
+    .from('employees')
+    .select('full_name')
+    .eq('id', managerId)
+    .single();
+
+  const updatePayload = approve
+    ? {
+        manager_status: 'approved',
+        manager_reviewed_at: new Date().toISOString(),
+      }
+    : {
+        manager_status: 'rejected',
+        status: 'rejected',
+        reviewed_by: managerId,
+        reviewed_at: new Date().toISOString(),
+        manager_reviewed_at: new Date().toISOString(),
+        remarks: remarks?.trim() || `Declined by Senior (${manager?.full_name || 'Manager'})`,
+      };
+
+  const { data: leave, error } = await supabaseAdmin
+    .from('leave_requests')
+    .update(updatePayload)
+    .eq('id', leaveId)
+    .eq('manager_id', managerId)
+    .eq('manager_status', 'pending')
+    .eq('status', 'pending')
+    .select('user_id, start_date')
+    .maybeSingle();
+
+  if (error) return { error: error.message };
+  if (!leave) return { error: 'Leave request not found or already reviewed.' };
+
+  await supabaseAdmin.from('notifications').insert({
+    user_id: leave.user_id,
+    title: approve ? '➡️ Senior Approved — Sent to MDO' : '❌ Leave Declined by Senior',
+    message: approve
+      ? `${manager?.full_name || 'Senior'} ne aapki ${leave.start_date} ki leave MDO approval ke liye aage bhej di hai.`
+      : `${manager?.full_name || 'Senior'} ne aapki ${leave.start_date} ki leave request mana kar di hai.`,
+  });
+
+  revalidatePath('/');
+  revalidatePath('/dashboard');
   return { success: true };
 }

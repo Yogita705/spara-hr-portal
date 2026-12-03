@@ -29,10 +29,11 @@ export default async function DashboardPage() {
     { data: myLeaves },
     { data: myStore },
     { data: guarantorRequests },
+    { data: teamLeaveRequests },
     ] = await Promise.all([
       supabaseAdmin
       .from('leave_requests')
-      .select('*, applicant:employees!leave_requests_user_id_fkey(full_name, emp_code, department, annual_leave_quota, leaves_used)')
+      .select('*, applicant:employees!leave_requests_user_id_fkey(full_name, emp_code, department, annual_leave_quota, leaves_used, boss_approval_only, specific_approver_id)')
       .order('created_at', { ascending: false })
       .limit(100),
     supabaseAdmin
@@ -54,6 +55,13 @@ export default async function DashboardPage() {
       .select('*, advance:advance_requests(id, amount, reason, applicant:employees!advance_requests_user_id_fkey(full_name, emp_code))')
       .eq('guarantor_user_id', userId)
       .eq('consent_status', 'pending'),
+    supabaseAdmin
+      .from('leave_requests')
+      .select('*, applicant:employees!leave_requests_user_id_fkey(full_name, emp_code, department)')
+      .eq('manager_id', userId)
+      .eq('manager_status', 'pending')
+      .eq('status', 'pending')
+      .order('created_at', { ascending: false }),
   ]);
 
   const lockedSet = new Set((activeLocks || []).map((l) => l.guarantor_user_id));
@@ -69,6 +77,7 @@ export default async function DashboardPage() {
       myLeaves={myLeaves || []}
       myStore={myStore || []}
       guarantorRequests={guarantorRequests || []}
+      teamLeaveRequests={teamLeaveRequests || []}
     />
   );
 }

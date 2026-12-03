@@ -38,6 +38,7 @@ import {
   applyAdvanceAction,
   createStoreRequestAction,
   respondGuarantorAction,
+  managerReviewLeaveAction,
 } from '@/app/actions/hr-actions';
 import { RotateCcw } from 'lucide-react';
 import { logoutAction } from '@/app/actions/auth-actions';
@@ -51,6 +52,7 @@ export default function AdminDashboard({
   myLeaves = [],
   myStore = [],
   guarantorRequests = [],
+  teamLeaveRequests = [],
 }: {
   currentUser: {
     id: string;
@@ -67,13 +69,16 @@ export default function AdminDashboard({
   myLeaves: any[];
   myStore: any[];
   guarantorRequests: any[];
+  teamLeaveRequests?: any[];
 }) {
   const [tab, setTab] = useState<'overview' | 'leaves' | 'advances' | 'store' | 'history' | 'staff' | 'my'>('overview');
 
-  const canSeeLeaves = currentUser.role === 'hr_mdo' || currentUser.role === 'boss';
-  const canSeeAdvances = currentUser.role === 'accounts' || currentUser.role === 'boss';
-  const canSeeStore = currentUser.role === 'hr_mdo' || currentUser.role === 'store' || currentUser.role === 'boss';
-  const canSeeStaff = currentUser.role === 'hr_mdo' || currentUser.role === 'boss';
+  const hasMdoAccess = ['boss', 'hr_mdo', 'accounts'].includes(currentUser.role);
+
+  const canSeeLeaves = hasMdoAccess;
+  const canSeeAdvances = hasMdoAccess;
+  const canSeeStore = hasMdoAccess || currentUser.role === 'store';
+  const canSeeStaff = hasMdoAccess;
 
   const [staffSearch, setStaffSearch] = useState('');
   const [leaveSearch, setLeaveSearch] = useState('');
@@ -301,9 +306,9 @@ export default function AdminDashboard({
   const [storeDesc, setStoreDesc] = useState('');
   const [storeCat, setStoreCat] = useState<'uniform' | 'stationery' | 'laptop_repair' | 'tools_other'>('uniform');
 
-  const isAccounts = currentUser.role === 'accounts';
+  const isAccounts = !hasMdoAccess;
   const isStore = currentUser.role === 'store';
-  const isChanniSir = currentUser.emp_code === 'MD-001';
+  const isPrabhSir = currentUser.role === 'boss' || ['MD-001', 'MD-002'].includes(currentUser.emp_code);
 
   const visibleAdvances = isAccounts
     ? allAdvances.filter((a) => ['approved_for_accounts', 'paid_settled'].includes(a.status))
@@ -407,7 +412,13 @@ export default function AdminDashboard({
     );
   };
 
-  const pendingLeavesCount = allLeaves.filter((l) => l.status === 'pending').length;
+  const canActOnLeave = (l: any) =>
+    l.status === 'pending' &&
+    l.manager_status !== 'pending' &&
+    (!l.applicant?.specific_approver_id || l.applicant?.specific_approver_id === currentUser.id) &&
+    (!l.applicant?.specific_approver_id || l.applicant?.specific_approver_id === currentUser.id) && (!l.applicant?.boss_approval_only || currentUser.role === 'boss');
+
+  const pendingLeavesCount = allLeaves.filter((l) => canActOnLeave(l)).length;
   const onLeaveTodayList = allLeaves.filter(
     (l) => l.status === 'approved' && l.start_date <= todayIST && (l.end_date || l.start_date) >= todayIST
   );
@@ -753,7 +764,7 @@ export default function AdminDashboard({
               </button>
             )}
 
-            {!isChanniSir && (
+            {!isPrabhSir && (
               <button
                 onClick={() => { setTab('my'); setMobileOpen(false); }}
                 className={`group flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
@@ -981,6 +992,51 @@ export default function AdminDashboard({
             </div>
           )}
 
+          {/* Team Leave Approval Banner (if this authority is a reporting senior for anyone) */}
+          {teamLeaveRequests.length > 0 && (
+            <div className="rounded-xl border border-sky-300 bg-sky-50/80 p-3.5 sm:p-4 shadow-2xs">
+              <div className="flex items-center gap-2 text-xs font-bold text-sky-950 uppercase tracking-wide">
+                <Calendar className="h-4 w-4 text-sky-700" />
+                Team Leave Approval Needed ({teamLeaveRequests.length})
+              </div>
+              <div className="mt-2 space-y-2">
+                {teamLeaveRequests.map((tl) => {
+                  const app = Array.isArray(tl.applicant) ? tl.applicant[0] : tl.applicant;
+                  const isBusy = busyId === tl.id;
+                  return (
+                    <div
+                      key={tl.id}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-lg border border-sky-200 bg-white p-3 text-xs"
+                    >
+                      <span className="text-slate-800 leading-relaxed">
+                        <strong>{app?.full_name}</strong> ({app?.emp_code}) applied for{' '}
+                        <strong>{formatLeaveDuration(tl)}</strong> on{' '}
+                        <strong>{formatDate(tl.start_date)}</strong>
+                        {tl.reason ? ` — ${formatReason(tl.reason)}` : ''}
+                      </span>
+                      <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
+                        <button
+                          disabled={isBusy}
+                          onClick={() => runRowAction(tl.id, () => managerReviewLeaveAction(tl.id, currentUser.id, true), `Forwarded ${app?.full_name}'s leave to MDO.`)}
+                          className="rounded-lg bg-emerald-600 px-3 py-2 sm:py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700 disabled:opacity-50"
+                        >
+                          {isBusy ? 'Saving...' : 'Yes · Forward to MDO'}
+                        </button>
+                        <button
+                          disabled={isBusy}
+                          onClick={() => runRowAction(tl.id, () => managerReviewLeaveAction(tl.id, currentUser.id, false), `Declined ${app?.full_name}'s leave.`)}
+                          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 sm:py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                        >
+                          No · Reject
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Guarantor Permission Banner if needed */}
           {guarantorRequests.length > 0 && (
             <div className="rounded-xl border border-amber-300 bg-amber-50/80 p-3.5 sm:p-4 shadow-2xs">
@@ -1035,7 +1091,7 @@ export default function AdminDashboard({
             }).format(new Date());
 
             const kpis =
-              currentUser.role === 'boss'
+              hasMdoAccess
                 ? [
                     {
                       label: 'Needs Sign-Off',
@@ -1159,7 +1215,7 @@ export default function AdminDashboard({
                     },
                   ];
 
-            const queueLeaves = canSeeLeaves ? allLeaves.filter((l) => l.status === 'pending' && l.user_id !== currentUser.id) : [];
+                  const queueLeaves = canSeeLeaves ? allLeaves.filter((l) => canActOnLeave(l) && l.user_id !== currentUser.id) : [];
             const queueAdvances = canSeeAdvances
               ? isAccounts
                 ? accountsPayableAdvances
@@ -1168,7 +1224,7 @@ export default function AdminDashboard({
             const queueStore = canSeeStore
               ? isStore
                 ? allStore.filter((s) => s.status === 'approved_to_store')
-                : allStore.filter((s) => s.status === 'pending_mdo' || (currentUser.role === 'boss' && s.status === 'approved_to_store'))
+                : allStore.filter((s) => s.status === 'pending_mdo' || (hasMdoAccess && s.status === 'approved_to_store'))
               : [];
 
               const totalQueue = queueLeaves.length + queueAdvances.length + queueStore.length;
@@ -1682,7 +1738,25 @@ export default function AdminDashboard({
                       )}
 
                       {/* Action Bar for Mobile */}
-                      {l.status === 'pending' && l.user_id !== currentUser.id ? (
+                      {l.status === 'pending' && l.manager_status === 'pending' ? (
+                        <div className="pt-2 border-t border-slate-100">
+                          <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800">
+                            ⏳ Awaiting Senior: {staffDirectory.find((s) => s.id === l.manager_id)?.full_name || 'Manager'}
+                          </span>
+                        </div>
+                      ) : l.status === 'pending' && l.applicant?.specific_approver_id && l.applicant?.specific_approver_id !== currentUser.id ? (
+                        <div className="pt-2 border-t border-slate-100">
+                          <span className="inline-flex items-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50 px-2.5 py-1.5 text-[11px] font-semibold text-purple-800">
+                            🔒 {staffDirectory.find((s) => s.id === l.applicant?.specific_approver_id)?.full_name || 'Designated Approver'} Only
+                          </span>
+                        </div>
+                      ) : l.status === 'pending' && l.applicant?.boss_approval_only && currentUser.role !== 'boss' ? (
+                        <div className="pt-2 border-t border-slate-100">
+                          <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700">
+                            🔒 Boss Approval Only
+                          </span>
+                        </div>
+                      ) : l.status === 'pending' && l.user_id !== currentUser.id ? (
                         <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
                           <button
                             disabled={busyId === l.id}
@@ -1715,7 +1789,7 @@ export default function AdminDashboard({
                             {busyId === l.id ? 'Saving...' : 'Approve'}
                           </button>
                         </div>
-                      ) : l.status === 'approved' && (currentUser.role === 'boss' || currentUser.role === 'hr_mdo') ? (
+                      ) : l.status === 'approved' && hasMdoAccess ? (
                         <div className="pt-2 border-t border-slate-100">
                           <button
                             onClick={() => setActiveAction({ id: l.id, type: 'revoke', applicantName: l.applicant?.full_name })}
@@ -1925,6 +1999,11 @@ export default function AdminDashboard({
                           {/* Col 6: Status */}
                           <td className="px-4 py-3.5 text-center whitespace-nowrap">
                             {statusBadge(l.status)}
+                            {l.manager_status === 'approved' && (
+                              <div className="mt-1 text-[10px] font-semibold text-emerald-700">
+                                ✓ Senior OK ({staffDirectory.find((s) => s.id === l.manager_id)?.full_name || 'Manager'})
+                              </div>
+                            )}
                             {l.status !== 'pending' && getApproverName(l) && (
                               <div className="mt-1 text-[10px] font-medium text-slate-500">
                                 by <strong className="text-slate-700">{getApproverName(l)}</strong>
@@ -1934,7 +2013,19 @@ export default function AdminDashboard({
 
                           {/* Col 7: Actions */}
                           <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                            {l.status === 'pending' && l.user_id !== currentUser.id ? (
+                            {l.status === 'pending' && l.manager_status === 'pending' ? (
+                              <span className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
+                                ⏳ Senior: {staffDirectory.find((s) => s.id === l.manager_id)?.full_name || 'Manager'}
+                              </span>
+                            ) : l.status === 'pending' && l.applicant?.specific_approver_id && l.applicant?.specific_approver_id !== currentUser.id ? (
+                              <span className="inline-flex items-center gap-1 rounded-lg border border-purple-200 bg-purple-50 px-2.5 py-1 text-[11px] font-semibold text-purple-800">
+                                🔒 {staffDirectory.find((s) => s.id === l.applicant?.specific_approver_id)?.full_name || 'Approver'} Only
+                              </span>
+                            ) : l.status === 'pending' && l.applicant?.boss_approval_only && currentUser.role !== 'boss' ? (
+                              <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
+                                🔒 Boss Only
+                              </span>
+                            ) : l.status === 'pending' && l.user_id !== currentUser.id ? (
                               <div className="flex items-center justify-end gap-1.5">
                                 <button
                                   onClick={() => {
@@ -1969,7 +2060,7 @@ export default function AdminDashboard({
                                   <span>{busyId === l.id ? 'Saving...' : 'Approve'}</span>
                                 </button>
                               </div>
-                            ) : l.status === 'approved' && (currentUser.role === 'boss' || currentUser.role === 'hr_mdo') ? (
+                            ) : l.status === 'approved' && hasMdoAccess && (!l.applicant?.specific_approver_id || l.applicant?.specific_approver_id === currentUser.id) && (!l.applicant?.boss_approval_only || currentUser.role === 'boss') ? (
                               <button
                                 onClick={() => setActiveAction({ id: l.id, type: 'revoke', applicantName: l.applicant?.full_name })}
                                 className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 transition active:scale-95"
@@ -2106,15 +2197,15 @@ export default function AdminDashboard({
                             </span>
                           )}
                         </div>
-                        {a.status === 'pending_boss' && (currentUser.role === 'boss' || currentUser.role === 'hr_mdo') && (
+                        {a.status === 'pending_boss' && hasMdoAccess && (
                           <div className="flex items-center gap-1.5">
                             <button
                               disabled={isBusy}
                               onClick={() => setActiveAction({ id: a.id, type: 'approve', applicantName: a.applicant?.full_name, module: 'advance', detail: `₹${Number(a.amount).toLocaleString('en-IN')}` })}
                               className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700 disabled:opacity-50"
-                              title={currentUser.role === 'boss' ? 'Sanction Payout (Channi Sir Authority)' : 'Emergency HR Acknowledge/Pass'}
+                              title="Sanction Payout (MDO Authority)"
                             >
-                              {isBusy ? 'Saving...' : currentUser.role === 'boss' ? 'Sign & Approve' : 'HR Pass'}
+                              {isBusy ? 'Saving...' : 'Sign & Approve'}
                             </button>
                             <button
                               disabled={isBusy}
@@ -2125,7 +2216,7 @@ export default function AdminDashboard({
                             </button>
                           </div>
                         )}
-                        {a.status === 'approved_for_accounts' && (currentUser.role === 'accounts' || currentUser.role === 'boss') && (
+                        {a.status === 'approved_for_accounts' && hasMdoAccess && (
                           <button
                             disabled={isBusy}
                             onClick={() => runRowAction(a.id, () => accountsSettleAdvanceAction(a.id, currentUser.id), `Advance settled & guarantors unlocked.`)}
@@ -2243,7 +2334,7 @@ export default function AdminDashboard({
                             </button>
                           </div>
                         )}
-                        {s.status === 'approved_to_store' && (currentUser.role === 'store' || currentUser.role === 'boss') && (
+                        {s.status === 'approved_to_store' && (currentUser.role === 'store' || hasMdoAccess) && (
                           <button
                             disabled={isBusy}
                             onClick={() => runRowAction(s.id, () => updateStoreStatusAction(s.id, currentUser.id, 'issued_completed'), `Marked "${s.title}" as issued.`)}
@@ -2449,7 +2540,7 @@ export default function AdminDashboard({
                                 Note: {l.remarks}
                               </p>
                             )}
-                            {l.status === 'approved' && (currentUser.role === 'boss' || currentUser.role === 'hr_mdo') && (
+                            {l.status === 'approved' && hasMdoAccess && (
                               <button
                                 type="button"
                                 onClick={() => setActiveAction({ id: l.id, type: 'revoke', applicantName: l.applicant?.full_name })}
@@ -2545,7 +2636,7 @@ export default function AdminDashboard({
                                   )}
                                 </td>
                                 <td className="px-3.5 py-3 text-right whitespace-nowrap">
-                                  {l.status === 'approved' && (currentUser.role === 'boss' || currentUser.role === 'hr_mdo') ? (
+                                  {l.status === 'approved' && hasMdoAccess ? (
                                     <button
                                       type="button"
                                       onClick={() => setActiveAction({ id: l.id, type: 'revoke', applicantName: l.applicant?.full_name })}
@@ -2849,7 +2940,7 @@ export default function AdminDashboard({
 
                       <div className="flex items-center justify-between gap-2 pt-1">
                         <span className="text-[11px] font-medium text-slate-500">Authority:</span>
-                        {currentUser.role === 'boss' && s.id !== currentUser.id ? (
+                        {hasMdoAccess && s.id !== currentUser.id ? (
                           <select
                             disabled={busyId === s.id}
                             value={s.role}
@@ -2919,7 +3010,7 @@ export default function AdminDashboard({
                           )}
                         </td>
                         <td className="px-4 py-3">
-                          {currentUser.role === 'boss' && s.id !== currentUser.id ? (
+                        {hasMdoAccess && s.id !== currentUser.id ? (
                             <select
                               value={s.role}
                               onChange={async (e) => {
@@ -2959,7 +3050,7 @@ export default function AdminDashboard({
           )}
 
           {/* ================= TAB: PERSONAL DESK (EXACT MOBILE STAFF VIEW FLOW) ================= */}
-          {tab === 'my' && !isChanniSir && (
+          {tab === 'my' && !isPrabhSir && (
             <div className="mx-auto flex w-full max-w-md flex-col space-y-3 antialiased">
               {/* Back to Desk strip when sub-tab is active */}
               {mySubTab !== 'home' && (
@@ -4048,7 +4139,7 @@ export default function AdminDashboard({
             <span>Staff</span>
           </button>
         )}
-        {!isChanniSir && (
+        {!isPrabhSir && (
           <button
             onClick={() => setTab('my')}
             className={`flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition ${

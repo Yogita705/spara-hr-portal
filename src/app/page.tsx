@@ -30,6 +30,7 @@ export default async function HomePage() {
     { data: myStoreRequests },
     { data: guarantorRequests },
     { data: notifications },
+    { data: teamLeaveRequests },
   ] = await Promise.all([
     supabaseAdmin.from('employees').select('id, full_name, emp_code, department').eq('is_active', true).order('full_name'),
     supabaseAdmin.from('employees').select('id, full_name'),
@@ -43,8 +44,15 @@ export default async function HomePage() {
       .eq('guarantor_user_id', userId)
       .eq('consent_status', 'pending')
       .eq('is_active_lock', true),
-    supabaseAdmin.from('notifications').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(20),
-  ]);
+      supabaseAdmin.from('notifications').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(20),
+      supabaseAdmin
+        .from('leave_requests')
+        .select('*, applicant:employees!leave_requests_user_id_fkey(full_name, emp_code, department)')
+        .eq('manager_id', userId)
+        .eq('manager_status', 'pending')
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false }),
+    ]);
 
   const empNameMap = new Map((allEmpNames || []).map((e) => [e.id, e.full_name]));
 
@@ -90,6 +98,7 @@ export default async function HomePage() {
       myStoreRequests={enrichedStore}
       guarantorRequests={guarantorRequests || []}
       notifications={notifications || []}
+      teamLeaveRequests={teamLeaveRequests || []}
     />
   );
 }
