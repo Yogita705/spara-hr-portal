@@ -666,6 +666,14 @@ export default function AdminDashboard({
         </span>
       );
     }
+    if (l.remarks) {
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-indigo-300 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 shadow-2xs">
+          <span className="h-2 w-2 rounded-full bg-indigo-600 animate-pulse" />
+          NOTE ADDED
+        </span>
+      );
+    }
     return (
       <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800 shadow-2xs">
         <span className="h-2 w-2 rounded-full bg-amber-500" />
