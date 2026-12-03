@@ -78,9 +78,6 @@ export default function AdminDashboard({
   const [staffSearch, setStaffSearch] = useState('');
   const [leaveSearch, setLeaveSearch] = useState('');
   const [leaveDateFilter, setLeaveDateFilter] = useState('');
-  const [selectedRosterDate, setSelectedRosterDate] = useState(() =>
-    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
-  );
   const [filterStatus, setFilterStatus] = useState<'all' | 'pending' | 'resolved'>('pending');
   const [queueFilter, setQueueFilter] = useState<'all' | 'leave' | 'advance' | 'store'>('all');
   const [advanceSearch, setAdvanceSearch] = useState('');
@@ -104,6 +101,39 @@ export default function AdminDashboard({
   const [expandedMobileIds, setExpandedMobileIds] = useState<Record<string, boolean>>({});
   const toggleMobileExpand = (id: string) =>
     setExpandedMobileIds((prev) => ({ ...prev, [id]: !prev[id] }));
+
+  // Employee 360° Complete History Drawer & Global Quick Search
+  const [selectedEmployee, setSelectedEmployee] = useState<any | null>(null);
+  const [empHistoryTab, setEmpHistoryTab] = useState<'all' | 'leaves' | 'advances' | 'store' | 'guarantor'>('all');
+  const [globalEmpQuery, setGlobalEmpQuery] = useState('');
+  const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
+
+  const openEmployeeHistory = (empOrPartial: any, fallbackUserId?: string) => {
+    const targetId = empOrPartial?.id || fallbackUserId;
+    const fullRecord =
+      staffDirectory.find((s) => s.id === targetId) ||
+      staffDirectory.find((s) => empOrPartial?.emp_code && s.emp_code === empOrPartial.emp_code) ||
+      (empOrPartial ? { ...empOrPartial, id: targetId } : null);
+    if (!fullRecord) return;
+    setSelectedEmployee(fullRecord);
+    setEmpHistoryTab('all');
+    setGlobalSearchOpen(false);
+    setGlobalEmpQuery('');
+  };
+
+  const globalEmpMatches = globalEmpQuery.trim()
+    ? staffDirectory
+        .filter((s) => {
+          const q = globalEmpQuery.toLowerCase();
+          return (
+            s.full_name?.toLowerCase().includes(q) ||
+            s.emp_code?.toLowerCase().includes(q) ||
+            s.department?.toLowerCase().includes(q)
+          );
+        })
+        .slice(0, 7)
+    : [];
+
   const router = useRouter();
 
   const showFeedback = (text: string, isError = false) => {
@@ -355,29 +385,11 @@ export default function AdminDashboard({
     );
   };
 
-  const addDaysIST = (baseDateStr: string, offsetDays: number) => {
-    const [y, m, d] = baseDateStr.split('-').map(Number);
-    return new Date(Date.UTC(y, m - 1, d + offsetDays)).toISOString().slice(0, 10);
-  };
-  const tomorrowIST = addDaysIST(todayIST, 1);
-  const dayAfterIST = addDaysIST(todayIST, 2);
-
   const pendingLeavesCount = allLeaves.filter((l) => l.status === 'pending').length;
   const onLeaveTodayList = allLeaves.filter(
     (l) => l.status === 'approved' && l.start_date <= todayIST && (l.end_date || l.start_date) >= todayIST
   );
   const onLeaveTodayCount = onLeaveTodayList.length;
-
-  const rosterLeavesForDate = allLeaves
-    .filter(
-      (l) =>
-        (l.status === 'approved' || l.status === 'pending') &&
-        l.start_date <= selectedRosterDate &&
-        (l.end_date || l.start_date) >= selectedRosterDate
-    )
-    .sort((a, b) => (a.status === 'approved' ? -1 : 1) - (b.status === 'approved' ? -1 : 1));
-  const rosterApprovedCount = rosterLeavesForDate.filter((l) => l.status === 'approved').length;
-  const rosterPendingCount = rosterLeavesForDate.filter((l) => l.status === 'pending').length;
 
   const bossPendingAdvances = allAdvances.filter((a) => a.status === 'pending_boss');
   const accountsPayableAdvances = allAdvances.filter((a) => a.status === 'approved_for_accounts');
@@ -568,7 +580,7 @@ export default function AdminDashboard({
   };
 
   return (
-    <div className="flex min-h-screen bg-[#F8FAFC] text-slate-900 font-sans antialiased selection:bg-slate-900 selection:text-white">
+    <div className="flex min-h-screen bg-[#F4F6F9] text-slate-900 font-sans antialiased selection:bg-slate-900 selection:text-white">
       {/* Mobile Dark Backdrop */}
       {mobileOpen && (
         <div
@@ -758,23 +770,23 @@ export default function AdminDashboard({
         </div>
 
         {/* User Card at bottom of sidebar */}
-        <div className="border-t border-slate-800/80 p-3.5">
-          <div className="flex items-center justify-between rounded-xl bg-slate-900/90 p-2.5">
+        <div className="border-t border-zinc-800/80 p-3">
+          <div className="flex items-center justify-between rounded-xl border border-zinc-800/80 bg-zinc-900/80 p-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/20 font-bold text-emerald-400 border border-emerald-500/30 text-xs">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 font-bold text-emerald-400 border border-emerald-500/30 text-xs">
                 {getInitials(currentUser.full_name)}
               </div>
               <div className="min-w-0">
-                <p className="truncate text-xs font-bold text-white">{currentUser.full_name}</p>
-                <p className="text-[10px] text-slate-400 font-mono">
-                {currentUser.emp_code} • <span className="uppercase text-emerald-400 font-bold">{currentUser.role === 'hr_mdo' ? 'HR / MDO' : currentUser.role === 'accounts' ? 'Accounts' : currentUser.role === 'store' ? 'Store' : 'Management'}</span>
+                <p className="truncate text-xs font-semibold text-zinc-100">{currentUser.full_name}</p>
+                <p className="text-[10px] text-zinc-400 font-mono">
+                  {currentUser.emp_code} · <span className="uppercase text-emerald-400 font-semibold">{currentUser.role === 'hr_mdo' ? 'HR / MDO' : currentUser.role === 'accounts' ? 'Accounts' : currentUser.role === 'store' ? 'Store' : 'Management'}</span>
                 </p>
               </div>
             </div>
             <button
               onClick={() => setShowLogoutConfirm(true)}
               title="Logout"
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-rose-400 transition"
+              className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-rose-400 transition"
             >
               <LogOut className="h-4 w-4" />
             </button>
@@ -784,9 +796,9 @@ export default function AdminDashboard({
 
       {/* ================= 2. MAIN WORKSPACE WITH GRIDS & SOFTWARE AESTHETICS ================= */}
       <div className={`flex-1 min-w-0 flex flex-col h-[100dvh] overflow-hidden transition-all duration-300 ${sidebarOpen ? 'md:ml-64' : 'md:ml-0'} ml-0`}>
-        {/* Top Breadcrumb & Status Bar */}
-        <header className="shrink-0 z-30 flex h-14 items-center justify-between border-b border-slate-200/80 bg-white/95 backdrop-blur-xl px-3.5 sm:px-6">
-          <div className="flex items-center gap-2.5 sm:gap-3">
+        {/* Top Breadcrumb, Employee Lookup & Status Bar */}
+        <header className="shrink-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl px-3.5 sm:px-6">
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
             <button
               onClick={() => {
                 if (typeof window !== 'undefined' && window.innerWidth < 768) {
@@ -795,24 +807,109 @@ export default function AdminDashboard({
                   setSidebarOpen(!sidebarOpen);
                 }
               }}
-              className="rounded-lg border border-slate-200/90 bg-white p-1.5 text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition active:scale-95 shadow-xs"
+              className="rounded-lg border border-slate-200/90 bg-white p-1.5 text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition active:scale-95 shadow-2xs"
               title={sidebarOpen ? 'Hide Sidebar (Full Width)' : 'Show Sidebar'}
               aria-label="Toggle Sidebar"
             >
               <Menu className="h-3.5 w-3.5" />
             </button>
-            <div className="flex items-center gap-2 text-xs">
-              <span className="font-mono text-[11px] text-slate-400 uppercase tracking-wider">portal</span>
-              <span className="text-slate-300">/</span>
-              <span className="font-semibold text-slate-900 capitalize tracking-tight">
+            <div className="flex items-center gap-1.5 text-xs">
+              <span className="hidden sm:inline font-mono text-[11px] text-slate-400 uppercase tracking-wider">spara</span>
+              <ChevronRight className="hidden sm:inline h-3 w-3 text-slate-300" />
+              <span className="rounded-md bg-slate-100/90 px-2 py-0.5 font-semibold text-slate-900 capitalize tracking-tight">
                 {tab === 'overview' ? 'Dashboard' : tab.replace('_', ' ')}
               </span>
             </div>
           </div>
-          <div className="flex items-center gap-2.5">
-            <div className="hidden sm:flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50/60 px-2 py-1 font-mono text-[10px] text-slate-500">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              <span>SYNC 10s</span>
+
+          {/* Global Employee 360° Quick Search */}
+          <div className="relative flex-1 max-w-xs sm:max-w-sm">
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Find employee history (name / code)..."
+              value={globalEmpQuery}
+              onFocus={() => setGlobalSearchOpen(true)}
+              onChange={(e) => {
+                setGlobalEmpQuery(e.target.value);
+                setGlobalSearchOpen(true);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  setGlobalSearchOpen(false);
+                } else if (e.key === 'Enter' && globalEmpMatches.length > 0) {
+                  openEmployeeHistory(globalEmpMatches[0]);
+                }
+              }}
+              className="h-8 w-full rounded-lg border border-slate-200/90 bg-slate-50/70 pl-8 pr-7 text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-400 focus:bg-white transition"
+            />
+            {globalEmpQuery && (
+              <button
+                type="button"
+                onClick={() => {
+                  setGlobalEmpQuery('');
+                  setGlobalSearchOpen(false);
+                }}
+                className="absolute right-2 top-2 text-slate-400 hover:text-slate-700"
+                aria-label="Clear employee search"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+
+            {globalSearchOpen && globalEmpQuery.trim() && (
+              <>
+                <div
+                  className="fixed inset-0 z-30"
+                  onClick={() => setGlobalSearchOpen(false)}
+                />
+                <div className="absolute left-0 right-0 top-10 z-40 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl ring-1 ring-slate-950/5">
+                  {globalEmpMatches.length > 0 ? (
+                    <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
+                      {globalEmpMatches.map((emp) => {
+                        const left = Math.max(0, Number(emp.annual_leave_quota || 0) - Number(emp.leaves_used || 0));
+                        return (
+                          <button
+                            key={emp.id}
+                            type="button"
+                            onClick={() => openEmployeeHistory(emp)}
+                            className="flex w-full items-center justify-between gap-2.5 px-3 py-2.5 text-left hover:bg-slate-50 transition"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-[10px] font-bold text-white">
+                                {getInitials(emp.full_name)}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-semibold text-slate-900">{emp.full_name}</p>
+                                <p className="truncate font-mono text-[10px] text-slate-500">
+                                  {emp.emp_code} · {emp.department || 'Staff'}
+                                </p>
+                              </div>
+                            </div>
+                            <span className="shrink-0 rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700">
+                              {left}d left
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="px-3 py-4 text-center text-xs text-slate-400">
+                      No employee matching &ldquo;{globalEmpQuery}&rdquo;
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-slate-50 px-2.5 py-1 font-mono text-[10px] font-medium text-slate-500">
+              <span className="relative flex h-1.5 w-1.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              </span>
+              <span>LIVE · 10s</span>
             </div>
             <button
               onClick={() => {
@@ -820,26 +917,26 @@ export default function AdminDashboard({
                 else if (actionAdvancesCount > 0) setTab('advances');
                 else if (actionStoreCount > 0) setTab('store');
               }}
-              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition shadow-xs ${
+              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition shadow-2xs ${
                 totalPending > 0
-                  ? 'border-amber-300/80 bg-amber-500/10 text-amber-900 hover:bg-amber-500/15'
+                  ? 'border-amber-300/80 bg-amber-50 text-amber-900 hover:bg-amber-100/70'
                   : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
               }`}
             >
               <Bell className={`h-3.5 w-3.5 shrink-0 ${totalPending > 0 ? 'text-amber-600' : 'text-slate-400'}`} />
-              <span className="hidden sm:inline font-mono text-[11px]">
-                {totalPending > 0 ? `${totalPending} INBOUND` : 'IDLE'}
+              <span className="hidden sm:inline font-mono text-[11px] font-semibold">
+                {totalPending > 0 ? `${totalPending} INBOUND` : 'CLEAR'}
               </span>
               {totalPending > 0 && (
                 <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-ping" />
               )}
             </button>
           </div>
-        </header> 
+        </header>
 
         {/* Content View */}
-        <main className="flex-1 overflow-y-auto overscroll-contain px-3.5 pt-0 pb-24 sm:px-5 sm:pt-0 sm:pb-8 space-y-3 sm:space-y-4">
-          <div aria-hidden="true" />
+        <main className="flex-1 overflow-y-auto overscroll-contain px-3.5 pt-4 pb-24 sm:px-6 sm:pt-5 sm:pb-8">
+        <div className="w-full space-y-4 sm:space-y-5">
         {msg && (
             <div
               className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-bold shadow-2xs ${
@@ -1085,232 +1182,252 @@ export default function AdminDashboard({
                       key={kpi.label}
                       type="button"
                       onClick={kpi.onClick}
-                      className="group flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 text-left shadow-2xs transition hover:border-slate-300 hover:bg-slate-50/70"
+                      className="group flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-3.5 text-left shadow-2xs transition hover:border-slate-300 hover:shadow-xs"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-medium text-slate-500">{kpi.label}</span>
-                        <span className={`h-1.5 w-1.5 rounded-full ${kpi.dot}`} />
+                        <span className={`h-2 w-2 rounded-full ${kpi.dot}`} />
                       </div>
-                      <div className="mt-1 flex items-baseline justify-between gap-2">
-                        <span className="text-lg font-semibold tracking-tight text-slate-950 tabular-nums">
+                      <div className="mt-1.5 flex items-baseline justify-between gap-2">
+                        <span className="text-xl font-bold tracking-tight text-slate-950 tabular-nums">
                           {kpi.value}
                         </span>
-                        <ArrowUpRight className="h-3.5 w-3.5 text-slate-300 opacity-0 transition group-hover:opacity-100 group-hover:text-slate-600" />
+                        <ArrowUpRight className="h-3.5 w-3.5 text-slate-300 opacity-0 transition group-hover:opacity-100 group-hover:text-slate-700" />
                       </div>
-                      <span className="mt-0.5 text-[11px] text-slate-500 truncate">{kpi.sub}</span>
+                      <span className="mt-1 text-[11px] text-slate-500 truncate">{kpi.sub}</span>
                     </button>
                   ))}
                 </div>
 
-                {/* Equal-Height 2-Column Workspace */}
-                <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-stretch">
-                  {/* Action Queue */}
-                  <section className={`${canSeeLeaves ? 'lg:col-span-8' : 'lg:col-span-12'} flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs`}>
-                    <div className="max-h-[60dvh] sm:max-h-[calc(100dvh-300px)] overflow-y-auto overscroll-contain">
-                      <div className="sticky top-0 z-20 rounded-t-xl flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 bg-white/95 backdrop-blur-md px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <h2 className="text-xs font-semibold text-slate-900">Action Queue</h2>
-                          <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600 tabular-nums">
-                            {totalQueue}
-                          </span>
-                        </div>
-
-                        {/* Integrated Filter Tabs */}
-                        <div className="flex items-center gap-1 rounded-lg border border-slate-200/80 bg-slate-50 p-0.5 text-[11px] font-medium">
-                          <button
-                            onClick={() => setQueueFilter('all')}
-                            className={`rounded-md px-2 py-1 transition ${
-                              queueFilter === 'all' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-500 hover:text-slate-800'
-                            }`}
-                          >
-                            All ({totalQueue})
-                          </button>
-                          {canSeeLeaves && (
-                            <button
-                              onClick={() => setQueueFilter('leave')}
-                              className={`rounded-md px-2 py-1 transition ${
-                                queueFilter === 'leave' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-500 hover:text-slate-800'
-                              }`}
-                            >
-                              Leaves ({queueLeaves.length})
-                            </button>
-                          )}
-                          {canSeeAdvances && (
-                            <button
-                              onClick={() => setQueueFilter('advance')}
-                              className={`rounded-md px-2 py-1 transition ${
-                                queueFilter === 'advance' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-500 hover:text-slate-800'
-                              }`}
-                            >
-                              Advances ({queueAdvances.length})
-                            </button>
-                          )}
-                          {canSeeStore && (
-                            <button
-                              onClick={() => setQueueFilter('store')}
-                              className={`rounded-md px-2 py-1 transition ${
-                                queueFilter === 'store' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-500 hover:text-slate-800'
-                              }`}
-                            >
-                              Store ({queueStore.length})
-                            </button>
-                          )}
-                        </div>
+                {/* Action Queue (Always Full Width) */}
+                <section className="flex flex-col rounded-xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs">
+                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 bg-white px-4 py-3 shrink-0">
+                      <div className="flex items-center gap-2">
+                        <h2 className="text-xs font-semibold text-slate-900">Action Queue</h2>
+                        <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600 tabular-nums">
+                          {totalQueue}
+                        </span>
                       </div>
 
-                      <div className="divide-y divide-slate-100">
-                      {showLeaves && queueLeaves.slice(0, 6).map((l) => {
-                          const isOpen = !!expandedMobileIds[`ql-${l.id}`];
-                          return (
-                            <div key={`ql-${l.id}`} className="px-4 py-3 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 hover:bg-slate-50/60 transition">
-                              <div className="flex items-start gap-3 min-w-0">
-                                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-700">
-                                  {getInitials(l.applicant?.full_name)}
-                                </div>
-                                <div className="min-w-0 flex-1 space-y-0.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleMobileExpand(`ql-${l.id}`)}
-                                    className="flex w-full items-center justify-between gap-2 text-left sm:pointer-events-none"
-                                  >
-                                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                                      <span className="text-xs font-semibold text-slate-900 truncate">{l.applicant?.full_name}</span>
-                                      <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 sm:hidden">
-                                        {formatLeaveDuration(l)}
-                                      </span>
-                                      <span className="hidden sm:inline font-mono text-[10px] text-slate-400">{l.applicant?.emp_code}</span>
-                                      {l.applicant?.department && (
-                                        <span className="hidden sm:inline text-[11px] text-slate-400">· {l.applicant.department}</span>
-                                      )}
-                                    </div>
-                                    <ChevronRight className={`h-4 w-4 shrink-0 text-slate-400 transition-transform sm:hidden ${isOpen ? 'rotate-90 text-slate-700' : ''}`} />
-                                  </button>
-
-                                  <p className={`${isOpen ? 'block' : 'hidden sm:block'} text-[11px] text-slate-500 line-clamp-2 break-words`}>
-                                    <span className="sm:hidden font-mono text-[10px] text-slate-400">
-                                      {l.applicant?.emp_code}{l.applicant?.department ? ` · ${l.applicant.department}` : ''} ·{' '}
-                                    </span>
-                                    <span className="font-mono font-medium text-slate-700">
-                                      {formatDate(l.start_date)}{l.end_date && l.end_date !== l.start_date ? ` → ${formatDate(l.end_date)}` : ''}
-                                    </span>
-                                    <span className="mx-1.5 text-slate-300">·</span>
-                                    <span>{formatLeaveDuration(l)}</span>
-                                    {l.reason ? ` — ${formatReason(l.reason)}` : ''}
-                                  </p>
-                                  {l.created_at && (
-                                    <p className={`${isOpen ? 'flex' : 'hidden sm:flex'} items-center gap-1 font-mono text-[10px] text-slate-400`}>
-                                      <Clock className="h-3 w-3 shrink-0" />
-                                      <span>Applied: {formatAppliedAt(l.created_at)}</span>
-                                    </p>
-                                  )}
-                                </div>
-                              </div>
-
-                              <div className={`${isOpen ? 'flex' : 'hidden sm:flex'} items-center gap-1.5 shrink-0 pl-11 sm:pl-0`}>
-                                <button
-                                  onClick={() => {
-                                    setActiveAction({ id: l.id, type: 'remark', applicantName: l.applicant?.full_name });
-                                    setActionInput('');
-                                  }}
-                                  title="Send Note"
-                                  className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition"
-                                >
-                                  <MessageSquareText className="h-3.5 w-3.5" />
-                                </button>
-                                <button
-                                  onClick={() => {
-                                    setActiveAction({ id: l.id, type: 'reject', applicantName: l.applicant?.full_name });
-                                    setActionInput('');
-                                  }}
-                                  className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 transition"
-                                >
-                                  Reject
-                                </button>
-                                <button
-                                  disabled={busyId === l.id}
-                                  onClick={() => setActiveAction({ id: l.id, type: 'approve', applicantName: l.applicant?.full_name, module: 'leave', detail: `${formatDate(l.start_date)} (${formatLeaveDuration(l)})` })}
-                                  className="rounded-md bg-slate-900 px-3 py-1 text-[11px] font-medium text-white hover:bg-slate-800 disabled:opacity-50 transition"
-                                >
-                                  {busyId === l.id ? 'Saving...' : 'Approve'}
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
-
-                        {showAdvances && queueAdvances.slice(0, 4).map((a) => (
-                          <div key={`qa-${a.id}`} className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/60 transition">
-                            <div className="flex items-start gap-3 min-w-0">
-                              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700">
-                                ₹
-                              </div>
-                              <div className="min-w-0 space-y-0.5">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-xs font-semibold text-slate-900 truncate">{a.applicant?.full_name}</span>
-                                  <span className="font-mono text-xs font-semibold text-slate-900 tabular-nums">
-                                    ₹{Number(a.amount).toLocaleString('en-IN')}
-                                  </span>
-                                </div>
-                                <p className="text-[11px] text-slate-500 line-clamp-2 break-words">
-                                  {(typeof a.reason === 'string' ? a.reason.replace(/^\[EMI:\s*[^\]]+\]\s*/i, '') : a.reason) || 'Salary Advance'}
-                                </p>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-2 shrink-0 pl-11 sm:pl-0">
-                              {statusBadge(a.status)}
-                              <button
-                                onClick={() => setTab('advances')}
-                                className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition"
-                              >
-                                Open
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-
-                        {showStore && queueStore.slice(0, 4).map((s) => (
-                          <div key={`qs-${s.id}`} className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/60 transition">
-                            <div className="flex items-start gap-3 min-w-0">
-                              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600">
-                                <Package className="h-3.5 w-3.5" />
-                              </div>
-                              <div className="min-w-0 space-y-0.5">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-xs font-semibold text-slate-900 truncate">{s.title}</span>
-                                  <span className="text-[10px] text-slate-400 uppercase">{s.category.replace('_', ' ')}</span>
-                                </div>
-                                <p className="text-[11px] text-slate-500 truncate">
-                                  {s.applicant?.full_name} ({s.applicant?.emp_code})
-                                </p>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-2 shrink-0 pl-11 sm:pl-0">
-                              {statusBadge(s.status)}
-                              <button
-                                onClick={() => setTab('store')}
-                                className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition"
-                              >
-                                Open
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-
-                        {visibleQueueCount === 0 && (
-                          <div className="px-4 py-12 text-center">
-                            <p className="text-xs font-medium text-slate-700">No pending actions</p>
-                            <p className="mt-0.5 text-[11px] text-slate-400">
-                              {queueFilter === 'all' ? 'All requests in your queue have been processed.' : `No pending ${queueFilter} items right now.`}
-                            </p>
-                          </div>
+                      {/* Integrated Filter Tabs */}
+                      <div className="flex items-center gap-1 rounded-lg border border-slate-200/80 bg-slate-50 p-0.5 text-[11px] font-medium">
+                        <button
+                          onClick={() => setQueueFilter('all')}
+                          className={`rounded-md px-2 py-1 transition ${
+                            queueFilter === 'all' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-500 hover:text-slate-800'
+                          }`}
+                        >
+                          All ({totalQueue})
+                        </button>
+                        {canSeeLeaves && (
+                          <button
+                            onClick={() => setQueueFilter('leave')}
+                            className={`rounded-md px-2 py-1 transition ${
+                              queueFilter === 'leave' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-500 hover:text-slate-800'
+                            }`}
+                          >
+                            Leaves ({queueLeaves.length})
+                          </button>
+                        )}
+                        {canSeeAdvances && (
+                          <button
+                            onClick={() => setQueueFilter('advance')}
+                            className={`rounded-md px-2 py-1 transition ${
+                              queueFilter === 'advance' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-500 hover:text-slate-800'
+                            }`}
+                          >
+                            Advances ({queueAdvances.length})
+                          </button>
+                        )}
+                        {canSeeStore && (
+                          <button
+                            onClick={() => setQueueFilter('store')}
+                            className={`rounded-md px-2 py-1 transition ${
+                              queueFilter === 'store' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-500 hover:text-slate-800'
+                            }`}
+                          >
+                            Store ({queueStore.length})
+                          </button>
                         )}
                       </div>
                     </div>
 
+                    <div className="flex-1 max-h-[440px] overflow-y-auto overscroll-contain divide-y divide-slate-100 [scrollbar-width:thin]">
+                      {showLeaves && (queueFilter === 'leave' ? queueLeaves : queueLeaves.slice(0, 6)).map((l) => {
+                        const isOpen = !!expandedMobileIds[`ql-${l.id}`];
+                        return (
+                          <div key={`ql-${l.id}`} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 hover:bg-slate-50/70 transition">
+                            <div className="flex items-start gap-3 min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => openEmployeeHistory(l.applicant, l.user_id)}
+                                title="View full employee history"
+                                className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-700 hover:border-slate-300 hover:bg-slate-100 transition"
+                              >
+                                {getInitials(l.applicant?.full_name)}
+                              </button>
+                              <div className="min-w-0 flex-1 space-y-0.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => openEmployeeHistory(l.applicant, l.user_id)}
+                                      className="text-xs font-semibold text-slate-900 hover:text-emerald-700 hover:underline underline-offset-2 truncate text-left"
+                                    >
+                                      {l.applicant?.full_name}
+                                    </button>
+                                    <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 sm:hidden">
+                                      {formatLeaveDuration(l)}
+                                    </span>
+                                    <span className="hidden sm:inline font-mono text-[10px] text-slate-400">{l.applicant?.emp_code}</span>
+                                    {l.applicant?.department && (
+                                      <span className="hidden sm:inline text-[11px] text-slate-400">· {l.applicant.department}</span>
+                                    )}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleMobileExpand(`ql-${l.id}`)}
+                                    className="p-0.5 sm:hidden"
+                                    aria-label="Toggle details"
+                                  >
+                                    <ChevronRight className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-90 text-slate-700' : ''}`} />
+                                  </button>
+                                </div>
+
+                                <p className={`${isOpen ? 'block' : 'hidden sm:block'} text-[11px] text-slate-500 line-clamp-1 break-words`}>
+                                  <span className="font-mono font-medium text-slate-700">
+                                    {formatDate(l.start_date)}{l.end_date && l.end_date !== l.start_date ? ` → ${formatDate(l.end_date)}` : ''}
+                                  </span>
+                                  <span className="mx-1.5 text-slate-300">·</span>
+                                  <span>{formatLeaveDuration(l)}</span>
+                                  {l.reason ? ` — ${formatReason(l.reason)}` : ''}
+                                </p>
+                                {l.created_at && (
+                                  <p className={`${isOpen ? 'flex' : 'hidden sm:flex'} items-center gap-1 font-mono text-[10px] text-slate-400`}>
+                                    <Clock className="h-3 w-3 shrink-0" />
+                                    <span>Applied: {formatAppliedAt(l.created_at)}</span>
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className={`${isOpen ? 'flex' : 'hidden sm:flex'} items-center gap-1.5 shrink-0 pl-11 sm:pl-0`}>
+                              <button
+                                onClick={() => {
+                                  setActiveAction({ id: l.id, type: 'remark', applicantName: l.applicant?.full_name });
+                                  setActionInput('');
+                                }}
+                                title="Send Note"
+                                className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition"
+                              >
+                                <MessageSquareText className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setActiveAction({ id: l.id, type: 'reject', applicantName: l.applicant?.full_name });
+                                  setActionInput('');
+                                }}
+                                className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 transition"
+                              >
+                                Reject
+                              </button>
+                              <button
+                                disabled={busyId === l.id}
+                                onClick={() => setActiveAction({ id: l.id, type: 'approve', applicantName: l.applicant?.full_name, module: 'leave', detail: `${formatDate(l.start_date)} (${formatLeaveDuration(l)})` })}
+                                className="rounded-md bg-slate-900 px-3 py-1 text-[11px] font-medium text-white hover:bg-slate-800 disabled:opacity-50 transition"
+                              >
+                                {busyId === l.id ? 'Saving...' : 'Approve'}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+
+{showAdvances && (queueFilter === 'advance' ? queueAdvances : queueAdvances.slice(0, 4)).map((a) => (
+                        <div key={`qa-${a.id}`} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50/70 transition">
+                          <div className="flex items-start gap-3 min-w-0">
+                            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700">
+                              ₹
+                            </div>
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openEmployeeHistory(a.applicant, a.user_id)}
+                                  className="text-xs font-semibold text-slate-900 hover:text-emerald-700 hover:underline underline-offset-2 truncate text-left"
+                                >
+                                  {a.applicant?.full_name}
+                                </button>
+                                <span className="font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                                  ₹{Number(a.amount).toLocaleString('en-IN')}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-slate-500 line-clamp-1 break-words">
+                                {(typeof a.reason === 'string' ? a.reason.replace(/^\[EMI:\s*[^\]]+\]\s*/i, '') : a.reason) || 'Salary Advance'}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0 pl-11 sm:pl-0">
+                            {statusBadge(a.status)}
+                            <button
+                              onClick={() => setTab('advances')}
+                              className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition"
+                            >
+                              Open
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+
+{showStore && (queueFilter === 'store' ? queueStore : queueStore.slice(0, 4)).map((s) => (
+                        <div key={`qs-${s.id}`} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50/70 transition">
+                          <div className="flex items-start gap-3 min-w-0">
+                            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600">
+                              <Package className="h-3.5 w-3.5" />
+                            </div>
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-xs font-semibold text-slate-900 truncate">{s.title}</span>
+                                <span className="text-[10px] text-slate-400 uppercase">{s.category.replace('_', ' ')}</span>
+                              </div>
+                              <p className="text-[11px] text-slate-500 truncate">
+                                <button
+                                  type="button"
+                                  onClick={() => openEmployeeHistory(s.applicant, s.user_id)}
+                                  className="hover:text-emerald-700 hover:underline underline-offset-2"
+                                >
+                                  {s.applicant?.full_name}
+                                </button>{' '}
+                                ({s.applicant?.emp_code})
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0 pl-11 sm:pl-0">
+                            {statusBadge(s.status)}
+                            <button
+                              onClick={() => setTab('store')}
+                              className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition"
+                            >
+                              Open
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+
+                      {visibleQueueCount === 0 && (
+                        <div className="px-4 py-12 text-center">
+                          <p className="text-xs font-medium text-slate-700">No pending actions</p>
+                          <p className="mt-0.5 text-[11px] text-slate-400">
+                            {queueFilter === 'all' ? 'All requests in your queue have been processed.' : `No pending ${queueFilter} items right now.`}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
                     {/* Clean Footer Link */}
-                    <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/40 px-4 py-2.5 text-[11px] text-slate-500">
+                    <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/50 px-4 py-2.5 text-[11px] text-slate-500 shrink-0">
                       <span>Showing latest items requiring action</span>
                       <button
                         onClick={() => setTab(queueFilter === 'advance' && canSeeAdvances ? 'advances' : queueFilter === 'store' && canSeeStore ? 'store' : canSeeLeaves ? 'leaves' : canSeeAdvances ? 'advances' : 'store')}
@@ -1319,114 +1436,7 @@ export default function AdminDashboard({
                         Open full list →
                       </button>
                     </div>
-                  </section>
-
-                  {/* Who's On Leave (Specific Date Roster) */}
-                  {canSeeLeaves && (
-                    <section className="lg:col-span-4 flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs">
-                      <div className="max-h-[60dvh] sm:max-h-[calc(100dvh-300px)] overflow-y-auto overscroll-contain">
-                        <div className="sticky top-0 z-20 rounded-t-xl border-b border-slate-100 bg-white/95 backdrop-blur-md px-4 py-3 space-y-2.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <Calendar className="h-3.5 w-3.5 text-slate-500" />
-                              <h2 className="text-xs font-semibold text-slate-900">Who&apos;s On Leave</h2>
-                            </div>
-                            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700">
-                              {formatDate(selectedRosterDate)}
-                            </span>
-                          </div>
-
-                          {/* Quick Day Presets + Custom Date Picker */}
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {[
-                              { label: 'Today', value: todayIST },
-                              { label: 'Tomorrow', value: tomorrowIST },
-                              { label: 'Day After', value: dayAfterIST },
-                            ].map((preset) => (
-                              <button
-                                key={preset.label}
-                                type="button"
-                                onClick={() => setSelectedRosterDate(preset.value)}
-                                className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
-                                  selectedRosterDate === preset.value
-                                    ? 'bg-slate-900 text-white font-semibold'
-                                    : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                                }`}
-                              >
-                                {preset.label}
-                              </button>
-                            ))}
-                            <input
-                              type="date"
-                              value={selectedRosterDate}
-                              onChange={(e) => e.target.value && setSelectedRosterDate(e.target.value)}
-                              className="ml-auto h-7 rounded-md border border-slate-200 bg-slate-50 px-2 font-mono text-[11px] text-slate-700 outline-none focus:border-slate-400"
-                            />
-                          </div>
-
-                          {/* Summary Strip */}
-                          <div className="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px]">
-                            <span className="text-slate-600">
-                              <strong className="text-emerald-700">{rosterApprovedCount} Approved</strong>
-                              {rosterPendingCount > 0 && (
-                                <span className="text-amber-700"> · {rosterPendingCount} Pending</span>
-                              )}
-                            </span>
-                            <span className="font-mono text-[10px] text-slate-500">
-                              Present: {Math.max(0, staffDirectory.length - rosterApprovedCount)}/{staffDirectory.length}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="divide-y divide-slate-100">
-                          {rosterLeavesForDate.map((l) => (
-                            <div key={`ros-${l.id}`} className="px-4 py-3 flex items-center justify-between gap-2.5 hover:bg-slate-50/60">
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-[10px] font-semibold text-slate-700">
-                                  {getInitials(l.applicant?.full_name)}
-                                </div>
-                                <div className="min-w-0">
-                                  <p className="truncate text-xs font-semibold text-slate-900">
-                                    {l.applicant?.full_name}
-                                  </p>
-                                  <p className="truncate text-[10px] text-slate-500">
-                                    {l.applicant?.department || l.applicant?.emp_code} · {formatLeaveDuration(l)}
-                                    {l.type === 'short_leave' && l.start_time ? ` (${l.start_time}–${l.end_time})` : ''}
-                                  </p>
-                                </div>
-                              </div>
-                              {statusBadge(l.status)}
-                            </div>
-                          ))}
-
-                          {rosterLeavesForDate.length === 0 && (
-                            <div className="px-4 py-10 text-center">
-                              <p className="text-xs font-medium text-slate-700">Full team available</p>
-                              <p className="mt-0.5 text-[11px] text-slate-400">
-                                Nobody is on leave on {formatDate(selectedRosterDate)}.
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/40 px-4 py-2.5 text-[11px] text-slate-500">
-                        <span>{rosterLeavesForDate.length} scheduled</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setLeaveDateFilter(selectedRosterDate);
-                            setFilterStatus('all');
-                            setTab('leaves');
-                          }}
-                          className="font-medium text-slate-700 hover:text-slate-950 transition"
-                        >
-                          View in Leaves →
-                        </button>
-                      </div>
                     </section>
-                  )}
-                </div>
               </div>
             );
           })()}
@@ -1545,6 +1555,17 @@ export default function AdminDashboard({
                       {/* Expandable Details */}
                       {isOpen && (
                         <div className="mt-3 space-y-2.5 border-t border-slate-100 pt-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">Application Details</span>
+                            <button
+                              type="button"
+                              onClick={() => openEmployeeHistory(l.applicant, l.user_id)}
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100"
+                            >
+                              <History className="h-3 w-3" />
+                              <span>Full History</span>
+                            </button>
+                          </div>
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                         <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-600">
                           {l.applicant?.emp_code} • {l.applicant?.department}
@@ -1699,18 +1720,25 @@ export default function AdminDashboard({
                       return (
                         <tr key={l.id} className="hover:bg-slate-50/70 transition">
                           {/* Col 1: Employee */}
-                          <td className="px-4 py-3.5">
-                            <div className="flex items-center gap-2.5">
-                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 font-bold text-[11px] text-white">
+                          <td className="px-4 py-3.5 max-w-[220px]">
+                            <button
+                              type="button"
+                              onClick={() => openEmployeeHistory(l.applicant, l.user_id)}
+                              className="group flex items-center gap-2.5 text-left min-w-0 w-full"
+                              title="View full employee history"
+                            >
+                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 font-bold text-[11px] text-white group-hover:bg-emerald-700 transition">
                                 {getInitials(l.applicant?.full_name)}
                               </div>
                               <div className="min-w-0">
-                                <div className="font-bold text-slate-900 truncate">{l.applicant?.full_name}</div>
-                                <div className="text-[11px] text-slate-500 font-mono">
+                                <div className="font-bold text-slate-900 truncate group-hover:text-emerald-700 group-hover:underline underline-offset-2">
+                                  {l.applicant?.full_name}
+                                </div>
+                                <div className="text-[11px] text-slate-500 font-mono truncate">
                                   {l.applicant?.emp_code} • {l.applicant?.department}
                                 </div>
                               </div>
-                            </div>
+                            </button>
                           </td>
 
                           {/* Col 2: Leave Period */}
@@ -1746,9 +1774,9 @@ export default function AdminDashboard({
                           </td>
 
                           {/* Col 5: Reason & Attachment */}
-                          <td className="px-4 py-3.5 whitespace-nowrap">
-                            <div className="flex flex-col items-start gap-1">
-                            <span className="whitespace-nowrap font-medium text-slate-800" title={formatReason(l.reason)}>
+                          <td className="px-4 py-3.5 max-w-[210px]">
+                            <div className="flex flex-col items-start gap-1 min-w-0">
+                              <span className="line-clamp-2 font-medium text-slate-800 break-words" title={formatReason(l.reason)}>
                                 {formatReason(l.reason)}
                               </span>
                               {l.attachment_url && (
@@ -1941,8 +1969,14 @@ export default function AdminDashboard({
                   return (
                     <div key={a.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 hover:bg-slate-50/70 transition">
                       <div className="space-y-1.5 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-slate-900 text-xs sm:text-sm">{a.applicant?.full_name}</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openEmployeeHistory(a.applicant, a.user_id)}
+                            className="font-bold text-slate-900 text-xs sm:text-sm hover:text-emerald-700 hover:underline underline-offset-2 text-left"
+                          >
+                            {a.applicant?.full_name}
+                          </button>
                           <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
                             {a.applicant?.emp_code}
                           </span>
@@ -2077,7 +2111,15 @@ export default function AdminDashboard({
                           </span>
                         </div>
                         <p className="text-xs text-slate-500 leading-snug">
-                          By <strong className="text-slate-700">{s.applicant?.full_name}</strong> ({s.applicant?.emp_code}) {s.description && `• ${s.description}`}
+                          By{' '}
+                          <button
+                            type="button"
+                            onClick={() => openEmployeeHistory(s.applicant, s.user_id)}
+                            className="font-bold text-slate-700 hover:text-emerald-700 hover:underline underline-offset-2"
+                          >
+                            {s.applicant?.full_name}
+                          </button>{' '}
+                          ({s.applicant?.emp_code}) {s.description && `• ${s.description}`}
                         </p>
                       </div>
 
@@ -2214,12 +2256,18 @@ export default function AdminDashboard({
                 </div>
 
                 <div className="divide-y divide-slate-100">
-                  {historyType === 'leaves' && canSeeLeaves && (
+                {historyType === 'leaves' && canSeeLeaves && (
                     historyLeaves.length > 0 ? historyLeaves.map((l) => (
                       <div key={l.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70">
                         <div className="space-y-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-bold text-slate-900 text-xs">{l.applicant?.full_name}</span>
+                            <button
+                              type="button"
+                              onClick={() => openEmployeeHistory(l.applicant, l.user_id)}
+                              className="font-bold text-slate-900 text-xs hover:text-emerald-700 hover:underline underline-offset-2 text-left"
+                            >
+                              {l.applicant?.full_name}
+                            </button>
                             <span className="font-mono text-[10px] text-slate-500">{l.applicant?.emp_code} • {l.applicant?.department}</span>
                             <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700">
                               {l.end_date && l.end_date !== l.start_date ? `${formatDate(l.start_date)} → ${formatDate(l.end_date)}` : formatDate(l.start_date)} · {formatLeaveDuration(l)}
@@ -2257,12 +2305,18 @@ export default function AdminDashboard({
                     )) : <div className="p-12 text-center text-xs text-slate-400">No leave history records.</div>
                   )}
 
-                  {historyType === 'advances' && canSeeAdvances && (
+{historyType === 'advances' && canSeeAdvances && (
                     historyAdvances.length > 0 ? historyAdvances.map((a) => (
                       <div key={a.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70">
                         <div className="space-y-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-bold text-slate-900 text-xs">{a.applicant?.full_name}</span>
+                            <button
+                              type="button"
+                              onClick={() => openEmployeeHistory(a.applicant, a.user_id)}
+                              className="font-bold text-slate-900 text-xs hover:text-emerald-700 hover:underline underline-offset-2 text-left"
+                            >
+                              {a.applicant?.full_name}
+                            </button>
                             <span className="font-mono text-[10px] text-slate-500">{a.applicant?.emp_code}</span>
                             <span className="rounded bg-emerald-50 px-2 py-0.5 font-mono text-xs font-bold text-emerald-800 border border-emerald-200/60">
                               ₹{Number(a.amount).toLocaleString('en-IN')}
@@ -2295,7 +2349,15 @@ export default function AdminDashboard({
                             </span>
                           </div>
                           <p className="text-xs text-slate-500">
-                            By <strong className="text-slate-700">{s.applicant?.full_name}</strong> ({s.applicant?.emp_code}) {s.description && `• ${s.description}`}
+                            By{' '}
+                            <button
+                              type="button"
+                              onClick={() => openEmployeeHistory(s.applicant, s.user_id)}
+                              className="font-bold text-slate-700 hover:text-emerald-700 hover:underline underline-offset-2"
+                            >
+                              {s.applicant?.full_name}
+                            </button>{' '}
+                            ({s.applicant?.emp_code}) {s.description && `• ${s.description}`}
                           </p>
                         </div>
                         <div className="flex flex-col items-start sm:items-end shrink-0">
@@ -2341,12 +2403,18 @@ export default function AdminDashboard({
                   return (
                     <div key={s.id} className="p-4 space-y-2.5">
                       <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="font-bold text-slate-900 text-xs truncate">{s.full_name}</p>
+                        <button
+                          type="button"
+                          onClick={() => openEmployeeHistory(s)}
+                          className="min-w-0 text-left group"
+                        >
+                          <p className="font-bold text-slate-900 text-xs truncate group-hover:text-emerald-700 group-hover:underline underline-offset-2">
+                            {s.full_name}
+                          </p>
                           <p className="font-mono text-[10px] text-slate-500">
                             {s.emp_code} • {s.department}{s.unit_name ? ` • ${s.unit_name}` : ''}
                           </p>
-                        </div>
+                        </button>
                         {s.isLocked ? (
                           <span className="shrink-0 rounded bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-200">
                             🔒 Locked
@@ -2390,20 +2458,29 @@ export default function AdminDashboard({
               <div className="hidden sm:block max-h-[calc(100dvh-210px)] overflow-auto">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50/95 backdrop-blur-md text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                    <tr>
+                  <tr>
                       <th className="px-4 py-3">Employee</th>
                       <th className="px-4 py-3">Department</th>
                       <th className="px-4 py-3">Annual Leaves</th>
                       <th className="px-4 py-3">Guarantor Lock</th>
                       <th className="px-4 py-3">Authority Role</th>
+                      <th className="px-4 py-3 text-right">360° Record</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 bg-white">
                     {filteredStaff.map((s) => (
                       <tr key={s.id} className="hover:bg-slate-50/70">
                         <td className="px-4 py-3">
-                          <div className="font-bold text-slate-900">{s.full_name}</div>
-                          <div className="font-mono text-[10px] text-slate-400">{s.emp_code}</div>
+                          <button
+                            type="button"
+                            onClick={() => openEmployeeHistory(s)}
+                            className="text-left group"
+                          >
+                            <div className="font-bold text-slate-900 group-hover:text-emerald-700 group-hover:underline underline-offset-2">
+                              {s.full_name}
+                            </div>
+                            <div className="font-mono text-[10px] text-slate-400">{s.emp_code}</div>
+                          </button>
                         </td>
                         <td className="px-4 py-3 text-slate-600">
                           {s.department} {s.unit_name ? `• ${s.unit_name}` : ''}
@@ -2438,9 +2515,19 @@ export default function AdminDashboard({
                             </select>
                           ) : (
                             <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-700">
-  {s.role === 'hr_mdo' ? 'HR / MDO' : s.role === 'boss' ? 'Management' : s.role}
-</span>
+                              {s.role === 'hr_mdo' ? 'HR / MDO' : s.role === 'boss' ? 'Management' : s.role}
+                            </span>
                           )}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => openEmployeeHistory(s)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 transition"
+                          >
+                            <History className="h-3 w-3 text-slate-500" />
+                            <span>History</span>
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -3161,6 +3248,7 @@ export default function AdminDashboard({
               )}
             </div>
           )}
+          </div>
         </main>
       </div>
 {/* ================= 5. ENTERPRISE LIVE EVENT TOAST ================= */}
@@ -3562,6 +3650,332 @@ export default function AdminDashboard({
           </button>
         )}
       </nav>
+
+      {/* ================= EMPLOYEE 360° COMPLETE HISTORY DRAWER ================= */}
+      {selectedEmployee && (() => {
+        const empId = selectedEmployee.id;
+        const empCode = selectedEmployee.emp_code;
+
+        const empLeaves = allLeaves.filter(
+          (l) => (empId && l.user_id === empId) || (empCode && l.applicant?.emp_code === empCode)
+        );
+        const empAdvances = allAdvances.filter(
+          (a) => (empId && a.user_id === empId) || (empCode && a.applicant?.emp_code === empCode)
+        );
+        const empStore = allStore.filter(
+          (s) => (empId && s.user_id === empId) || (empCode && s.applicant?.emp_code === empCode)
+        );
+        const empGuarantorOf = allAdvances.filter((a) =>
+          (a.guarantors || []).some(
+            (g: any) =>
+              (empId && (g.guarantor_id === empId || g.guarantor?.id === empId)) ||
+              (empCode && g.guarantor?.emp_code === empCode)
+          )
+        );
+
+        const empQuota = Number(selectedEmployee.annual_leave_quota || 18);
+        const empUsed = Number(selectedEmployee.leaves_used || 0);
+        const empLeft = Math.max(0, empQuota - empUsed);
+        const totalAdvAmount = empAdvances
+          .filter((a) => !['rejected_by_boss', 'guarantor_rejected'].includes(a.status))
+          .reduce((sum, a) => sum + Number(a.amount || 0), 0);
+
+        const timeline = [
+          ...empLeaves.map((l) => ({
+            kind: 'leave' as const,
+            id: `l-${l.id}`,
+            sortAt: new Date(l.created_at || l.start_date || 0).getTime(),
+            item: l,
+          })),
+          ...empAdvances.map((a) => ({
+            kind: 'advance' as const,
+            id: `a-${a.id}`,
+            sortAt: new Date(a.created_at || 0).getTime(),
+            item: a,
+          })),
+          ...empStore.map((s) => ({
+            kind: 'store' as const,
+            id: `s-${s.id}`,
+            sortAt: new Date(s.created_at || 0).getTime(),
+            item: s,
+          })),
+          ...empGuarantorOf.map((g) => ({
+            kind: 'guarantor' as const,
+            id: `g-${g.id}`,
+            sortAt: new Date(g.created_at || 0).getTime(),
+            item: g,
+          })),
+        ].sort((a, b) => b.sortAt - a.sortAt);
+
+        const filteredTimeline =
+          empHistoryTab === 'all'
+            ? timeline
+            : timeline.filter((t) =>
+                empHistoryTab === 'leaves'
+                  ? t.kind === 'leave'
+                  : empHistoryTab === 'advances'
+                  ? t.kind === 'advance'
+                  : empHistoryTab === 'store'
+                  ? t.kind === 'store'
+                  : t.kind === 'guarantor'
+              );
+
+        return (
+          <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/50 backdrop-blur-xs animate-in fade-in">
+            <div className="flex-1" onClick={() => setSelectedEmployee(null)} />
+            <aside className="relative flex h-full w-full max-w-xl flex-col bg-white shadow-2xl border-l border-slate-200 animate-in slide-in-from-right duration-200">
+              {/* Drawer Header */}
+              <div className="shrink-0 border-b border-slate-200 bg-slate-50/80 px-5 py-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-900 font-bold text-sm text-white">
+                      {getInitials(selectedEmployee.full_name)}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="truncate text-sm font-bold text-slate-950">
+                          {selectedEmployee.full_name}
+                        </h3>
+                        {selectedEmployee.isLocked && (
+                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                            🔒 Guarantor Locked
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 font-mono text-[11px] text-slate-500 truncate">
+                        {selectedEmployee.emp_code}
+                        {selectedEmployee.department ? ` · ${selectedEmployee.department}` : ''}
+                        {selectedEmployee.unit_name ? ` · ${selectedEmployee.unit_name}` : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedEmployee(null)}
+                    className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition"
+                    aria-label="Close employee history"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {/* 4 Summary Metrics */}
+                <div className="mt-3.5 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="rounded-lg border border-slate-200/80 bg-white px-2.5 py-2">
+                    <div className="text-[10px] font-medium text-slate-500">Leave Balance</div>
+                    <div className="mt-0.5 font-mono text-sm font-bold text-emerald-700">
+                      {empLeft}d <span className="text-[10px] font-normal text-slate-400">/{empQuota}d</span>
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-slate-200/80 bg-white px-2.5 py-2">
+                    <div className="text-[10px] font-medium text-slate-500">Leaves Taken</div>
+                    <div className="mt-0.5 font-mono text-sm font-bold text-slate-900">
+                      {empLeaves.length} <span className="text-[10px] font-normal text-slate-400">reqs</span>
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-slate-200/80 bg-white px-2.5 py-2">
+                    <div className="text-[10px] font-medium text-slate-500">Advances</div>
+                    <div className="mt-0.5 font-mono text-sm font-bold text-slate-900">
+                      ₹{totalAdvAmount.toLocaleString('en-IN')}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-slate-200/80 bg-white px-2.5 py-2">
+                    <div className="text-[10px] font-medium text-slate-500">Store / Guar.</div>
+                    <div className="mt-0.5 font-mono text-sm font-bold text-slate-900">
+                      {empStore.length} <span className="text-[10px] font-normal text-slate-400">· {empGuarantorOf.length}g</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Module Filter Tabs */}
+                <div className="mt-3 flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-white p-1 text-[11px] font-semibold">
+                  {[
+                    { key: 'all', label: `All (${timeline.length})` },
+                    { key: 'leaves', label: `Leaves (${empLeaves.length})` },
+                    { key: 'advances', label: `Advances (${empAdvances.length})` },
+                    { key: 'store', label: `Store (${empStore.length})` },
+                    { key: 'guarantor', label: `Guarantor (${empGuarantorOf.length})` },
+                  ].map((t) => (
+                    <button
+                      key={t.key}
+                      type="button"
+                      onClick={() => setEmpHistoryTab(t.key as any)}
+                      className={`rounded-md px-2.5 py-1 transition ${
+                        empHistoryTab === t.key
+                          ? 'bg-slate-900 text-white'
+                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Chronological History Feed */}
+              <div className="flex-1 overflow-y-auto overscroll-contain divide-y divide-slate-100 px-5">
+                {filteredTimeline.map((entry) => {
+                  if (entry.kind === 'leave') {
+                    const l = entry.item;
+                    const approver = getApproverName(l);
+                    return (
+                      <div key={entry.id} className="py-3.5 space-y-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="rounded bg-sky-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-700 uppercase">
+                              Leave
+                            </span>
+                            <span className="text-xs font-semibold text-slate-900">
+                              {formatDate(l.start_date)}
+                              {l.end_date && l.end_date !== l.start_date ? ` → ${formatDate(l.end_date)}` : ''}
+                            </span>
+                            <span className="text-[11px] text-slate-500">· {formatLeaveDuration(l)}</span>
+                          </div>
+                          {statusBadge(l.status)}
+                        </div>
+                        {l.reason && (
+                          <p className="text-xs text-slate-700 break-words">{formatReason(l.reason)}</p>
+                        )}
+                        {l.remarks && (
+                          <p className="rounded-md bg-amber-50 px-2 py-1 text-[11px] text-amber-900 border border-amber-200/60">
+                            Note: {l.remarks}
+                          </p>
+                        )}
+                        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-slate-400">
+                          <span>{l.created_at ? `Applied: ${formatAppliedAt(l.created_at)}` : ''}</span>
+                          {l.status !== 'pending' && approver && (
+                            <span>
+                              Action by <strong className="text-slate-600">{approver}</strong>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  if (entry.kind === 'advance') {
+                    const a = entry.item;
+                    const approver = getApproverName(a);
+                    const emiMatch = typeof a.reason === 'string' ? a.reason.match(/^\[EMI:\s*([^\]]+)\]\s*(.*)$/i) : null;
+                    return (
+                      <div key={entry.id} className="py-3.5 space-y-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 uppercase">
+                              Advance
+                            </span>
+                            <span className="font-mono text-xs font-bold text-slate-900">
+                              ₹{Number(a.amount).toLocaleString('en-IN')}
+                            </span>
+                            {emiMatch?.[1] && (
+                              <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-700">
+                                EMI: {emiMatch[1]}
+                              </span>
+                            )}
+                          </div>
+                          {statusBadge(a.status)}
+                        </div>
+                        <p className="text-xs text-slate-600 break-words">
+                          {emiMatch ? emiMatch[2] : a.reason || 'Salary Advance'}
+                        </p>
+                        {(a.guarantors || []).length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {a.guarantors.map((g: any, idx: number) => (
+                              <span
+                                key={idx}
+                                className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] text-slate-600"
+                              >
+                                {g.guarantor?.full_name || 'Staff'}: {g.consent_status}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-slate-400">
+                          <span>{a.created_at ? `Filed: ${formatAppliedAt(a.created_at)}` : ''}</span>
+                          {approver && (
+                            <span>
+                              By <strong className="text-slate-600">{approver}</strong>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  if (entry.kind === 'store') {
+                    const s = entry.item;
+                    const approver = getApproverName(s);
+                    return (
+                      <div key={entry.id} className="py-3.5 space-y-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="rounded bg-purple-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-purple-700 uppercase">
+                              Store
+                            </span>
+                            <span className="text-xs font-semibold text-slate-900">{s.title}</span>
+                            <span className="text-[10px] uppercase text-slate-400">
+                              {s.category?.replace('_', ' ')}
+                            </span>
+                          </div>
+                          {statusBadge(s.status)}
+                        </div>
+                        {s.description && <p className="text-xs text-slate-600 break-words">{s.description}</p>}
+                        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-slate-400">
+                          <span>{s.created_at ? `Requested: ${formatAppliedAt(s.created_at)}` : ''}</span>
+                          {approver && (
+                            <span>
+                              By <strong className="text-slate-600">{approver}</strong>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  const gAdv = entry.item;
+                  const myGuarantee = (gAdv.guarantors || []).find(
+                    (g: any) =>
+                      (empId && (g.guarantor_id === empId || g.guarantor?.id === empId)) ||
+                      (empCode && g.guarantor?.emp_code === empCode)
+                  );
+                  return (
+                    <div key={entry.id} className="py-3.5 space-y-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-800 uppercase">
+                            Guarantor For
+                          </span>
+                          <span className="text-xs font-semibold text-slate-900">
+                            {gAdv.applicant?.full_name || 'Employee'}
+                          </span>
+                          <span className="font-mono text-xs font-bold text-slate-800">
+                            ₹{Number(gAdv.amount).toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                        {statusBadge(gAdv.status)}
+                      </div>
+                      <p className="text-[11px] text-slate-600">
+                        Consent: <strong className="uppercase">{myGuarantee?.consent_status || 'pending'}</strong>
+                        {gAdv.created_at ? ` · ${formatAppliedAt(gAdv.created_at)}` : ''}
+                      </p>
+                    </div>
+                  );
+                })}
+
+                {filteredTimeline.length === 0 && (
+                  <div className="py-16 text-center">
+                    <History className="mx-auto h-8 w-8 text-slate-300" />
+                    <p className="mt-2 text-xs font-semibold text-slate-700">No records found</p>
+                    <p className="mt-0.5 text-[11px] text-slate-400">
+                      Nothing logged in this category for {selectedEmployee.full_name}.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </aside>
+          </div>
+        );
+      })()}
 
       {/* ================= 4. LOGOUT CONFIRMATION MODAL ================= */}
       {showLogoutConfirm && (
