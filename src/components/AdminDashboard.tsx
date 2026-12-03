@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, Fragment } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   LogOut,
@@ -88,6 +88,7 @@ export default function AdminDashboard({
     canSeeLeaves ? 'leaves' : canSeeAdvances ? 'advances' : 'store'
   );
   const [historySearch, setHistorySearch] = useState('');
+  const [historyOutcome, setHistoryOutcome] = useState<'all' | 'approved' | 'rejected'>('all');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
   const [msgIsError, setMsgIsError] = useState(false);
@@ -98,6 +99,7 @@ export default function AdminDashboard({
   const [activeAction, setActiveAction] = useState<{ id: string; type: 'remark' | 'reject' | 'revoke' | 'approve'; applicantName: string; module?: 'leave' | 'advance' | 'store'; detail?: string } | null>(null);
   const [actionInput, setActionInput] = useState('');
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [showResolvedLeaves, setShowResolvedLeaves] = useState(false);
   const [expandedMobileIds, setExpandedMobileIds] = useState<Record<string, boolean>>({});
   const toggleMobileExpand = (id: string) =>
     setExpandedMobileIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -310,34 +312,54 @@ export default function AdminDashboard({
     ? allStore.filter((s) => ['approved_to_store', 'issued_completed'].includes(s.status))
     : allStore;
 
-  const filteredAdvances = visibleAdvances.filter((a) => {
-    const q = advanceSearch.toLowerCase();
-    const matchesSearch =
-      !q ||
-      a.applicant?.full_name?.toLowerCase().includes(q) ||
-      a.applicant?.emp_code?.toLowerCase().includes(q) ||
-      a.reason?.toLowerCase().includes(q);
-    if (!matchesSearch) return false;
-    const isDone = ['paid_settled', 'rejected_by_boss', 'guarantor_rejected'].includes(a.status);
-    if (advanceFilter === 'action') return !isDone;
-    if (advanceFilter === 'done') return isDone;
-    return true;
-  });
-
-  const filteredStore = visibleStore.filter((s) => {
-    const q = storeSearch.toLowerCase();
-    const matchesSearch =
-      !q ||
-      s.title?.toLowerCase().includes(q) ||
-      s.applicant?.full_name?.toLowerCase().includes(q) ||
-      s.applicant?.emp_code?.toLowerCase().includes(q) ||
-      s.category?.toLowerCase().includes(q);
-    if (!matchesSearch) return false;
-    const isDone = ['issued_completed', 'rejected_by_mdo'].includes(s.status);
-    if (storeFilter === 'action') return !isDone;
-    if (storeFilter === 'done') return isDone;
-    return true;
-  });
+    const advPriority: Record<string, number> = {
+      pending_boss: 0,
+      approved_for_accounts: 1,
+      waiting_guarantors: 2,
+      paid_settled: 3,
+      rejected_by_boss: 4,
+      guarantor_rejected: 5,
+    };
+  
+    const filteredAdvances = visibleAdvances
+      .filter((a) => {
+        const q = advanceSearch.toLowerCase();
+        const matchesSearch =
+          !q ||
+          a.applicant?.full_name?.toLowerCase().includes(q) ||
+          a.applicant?.emp_code?.toLowerCase().includes(q) ||
+          a.reason?.toLowerCase().includes(q);
+        if (!matchesSearch) return false;
+        const isDone = ['paid_settled', 'rejected_by_boss', 'guarantor_rejected'].includes(a.status);
+        if (advanceFilter === 'action') return !isDone;
+        if (advanceFilter === 'done') return isDone;
+        return true;
+      })
+      .sort((a, b) => (advPriority[a.status] ?? 9) - (advPriority[b.status] ?? 9));
+  
+    const storePriority: Record<string, number> = {
+      pending_mdo: 0,
+      approved_to_store: 1,
+      issued_completed: 2,
+      rejected_by_mdo: 3,
+    };
+  
+    const filteredStore = visibleStore
+      .filter((s) => {
+        const q = storeSearch.toLowerCase();
+        const matchesSearch =
+          !q ||
+          s.title?.toLowerCase().includes(q) ||
+          s.applicant?.full_name?.toLowerCase().includes(q) ||
+          s.applicant?.emp_code?.toLowerCase().includes(q) ||
+          s.category?.toLowerCase().includes(q);
+        if (!matchesSearch) return false;
+        const isDone = ['issued_completed', 'rejected_by_mdo'].includes(s.status);
+        if (storeFilter === 'action') return !isDone;
+        if (storeFilter === 'done') return isDone;
+        return true;
+      })
+      .sort((a, b) => (storePriority[a.status] ?? 9) - (storePriority[b.status] ?? 9));
 
   const todayIST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 
@@ -421,21 +443,25 @@ export default function AdminDashboard({
       s.department?.toLowerCase().includes(staffSearch.toLowerCase())
   );
 
-  const filteredLeaves = allLeaves.filter((l) => {
-    const matchesSearch =
-      l.applicant?.full_name?.toLowerCase().includes(leaveSearch.toLowerCase()) ||
-      l.applicant?.emp_code?.toLowerCase().includes(leaveSearch.toLowerCase()) ||
-      l.applicant?.department?.toLowerCase().includes(leaveSearch.toLowerCase());
-    if (!matchesSearch) return false;
-    if (leaveDateFilter) {
-      const overlapsDate =
-        l.start_date <= leaveDateFilter && (l.end_date || l.start_date) >= leaveDateFilter;
-      if (!overlapsDate) return false;
-    }
-    if (filterStatus === 'pending') return l.status === 'pending';
-    if (filterStatus === 'resolved') return l.status !== 'pending';
-    return true;
-  });
+  const leavePriority: Record<string, number> = { pending: 0, approved: 1, rejected: 2 };
+
+  const filteredLeaves = allLeaves
+    .filter((l) => {
+      const matchesSearch =
+        l.applicant?.full_name?.toLowerCase().includes(leaveSearch.toLowerCase()) ||
+        l.applicant?.emp_code?.toLowerCase().includes(leaveSearch.toLowerCase()) ||
+        l.applicant?.department?.toLowerCase().includes(leaveSearch.toLowerCase());
+      if (!matchesSearch) return false;
+      if (leaveDateFilter) {
+        const overlapsDate =
+          l.start_date <= leaveDateFilter && (l.end_date || l.start_date) >= leaveDateFilter;
+        if (!overlapsDate) return false;
+      }
+      if (filterStatus === 'pending') return l.status === 'pending';
+      if (filterStatus === 'resolved') return l.status !== 'pending';
+      return true;
+    })
+    .sort((a, b) => (leavePriority[a.status] ?? 9) - (leavePriority[b.status] ?? 9));
 
   // Background refresh every 10s
   useEffect(() => {
@@ -710,28 +736,7 @@ export default function AdminDashboard({
               </button>
             )}
 
-{(canSeeLeaves || canSeeAdvances || canSeeStore) && (
-              <button
-                onClick={() => { setTab('history'); setMobileOpen(false); }}
-                className={`group flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
-                  tab === 'history'
-                    ? 'bg-zinc-800/90 font-semibold text-white ring-1 ring-white/10 shadow-xs'
-                    : 'text-zinc-400 hover:bg-zinc-900/60 hover:text-zinc-200'
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <History className={`h-4 w-4 transition-colors ${tab === 'history' ? 'text-emerald-400' : 'text-zinc-500 group-hover:text-zinc-300'}`} />
-                  <span className="tracking-tight">Action History</span>
-                </div>
-                <span className="text-[10px] font-mono text-zinc-500">
-                  {(canSeeLeaves ? allLeaves.filter((l) => l.status !== 'pending').length : 0) +
-                    (canSeeAdvances ? visibleAdvances.filter((a) => ['paid_settled', 'rejected_by_boss', 'guarantor_rejected'].includes(a.status)).length : 0) +
-                    (canSeeStore ? visibleStore.filter((s) => ['issued_completed', 'rejected_by_mdo'].includes(s.status)).length : 0)}
-                </span>
-              </button>
-            )}
-
-            {canSeeStaff && (
+{canSeeStaff && (
               <button
                 onClick={() => { setTab('staff'); setMobileOpen(false); }}
                 className={`group flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
@@ -763,6 +768,27 @@ export default function AdminDashboard({
                 </div>
                 <span className="text-[10px] font-mono text-zinc-400">
                   {myRemainingLeaves}d
+                </span>
+              </button>
+            )}
+
+            {(canSeeLeaves || canSeeAdvances || canSeeStore) && (
+              <button
+                onClick={() => { setTab('history'); setMobileOpen(false); }}
+                className={`group flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
+                  tab === 'history'
+                    ? 'bg-zinc-800/90 font-semibold text-white ring-1 ring-white/10 shadow-xs'
+                    : 'text-zinc-400 hover:bg-zinc-900/60 hover:text-zinc-200'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <History className={`h-4 w-4 transition-colors ${tab === 'history' ? 'text-emerald-400' : 'text-zinc-500 group-hover:text-zinc-300'}`} />
+                  <span className="tracking-tight">Action History</span>
+                </div>
+                <span className="text-[10px] font-mono text-zinc-500">
+                  {(canSeeLeaves ? allLeaves.filter((l) => l.status !== 'pending').length : 0) +
+                    (canSeeAdvances ? visibleAdvances.filter((a) => ['paid_settled', 'rejected_by_boss', 'guarantor_rejected'].includes(a.status)).length : 0) +
+                    (canSeeStore ? visibleStore.filter((s) => ['issued_completed', 'rejected_by_mdo'].includes(s.status)).length : 0)}
                 </span>
               </button>
             )}
@@ -1252,7 +1278,13 @@ export default function AdminDashboard({
                       </div>
                     </div>
 
-                    <div className="flex-1 max-h-[440px] overflow-y-auto overscroll-contain divide-y divide-slate-100 [scrollbar-width:thin]">
+                    <div className="flex-1 max-h-[440px] overflow-y-auto overscroll-contain divide-y divide-slate-200/85 [scrollbar-width:thin]">
+                      {queueFilter === 'all' && showLeaves && queueLeaves.length > 0 && (
+                        <div className="sticky top-0 z-10 flex items-center justify-between bg-slate-50/95 backdrop-blur-xs px-4 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                          <span>Leave Requests</span>
+                          <span>{queueLeaves.length}</span>
+                        </div>
+                      )}
                       {showLeaves && (queueFilter === 'leave' ? queueLeaves : queueLeaves.slice(0, 6)).map((l) => {
                         const isOpen = !!expandedMobileIds[`ql-${l.id}`];
                         return (
@@ -1343,7 +1375,13 @@ export default function AdminDashboard({
                         );
                       })}
 
-{showAdvances && (queueFilter === 'advance' ? queueAdvances : queueAdvances.slice(0, 4)).map((a) => (
+{queueFilter === 'all' && showAdvances && queueAdvances.length > 0 && (
+                        <div className="sticky top-0 z-10 flex items-center justify-between bg-slate-50/95 backdrop-blur-xs px-4 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                          <span>Salary Advances</span>
+                          <span>{queueAdvances.length}</span>
+                        </div>
+                      )}
+                      {showAdvances && (queueFilter === 'advance' ? queueAdvances : queueAdvances.slice(0, 4)).map((a) => (
                         <div key={`qa-${a.id}`} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50/70 transition">
                           <div className="flex items-start gap-3 min-w-0">
                             <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700">
@@ -1380,7 +1418,13 @@ export default function AdminDashboard({
                         </div>
                       ))}
 
-{showStore && (queueFilter === 'store' ? queueStore : queueStore.slice(0, 4)).map((s) => (
+{queueFilter === 'all' && showStore && queueStore.length > 0 && (
+                        <div className="sticky top-0 z-10 flex items-center justify-between bg-slate-50/95 backdrop-blur-xs px-4 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                          <span>Store &amp; Repairs</span>
+                          <span>{queueStore.length}</span>
+                        </div>
+                      )}
+                      {showStore && (queueFilter === 'store' ? queueStore : queueStore.slice(0, 4)).map((s) => (
                         <div key={`qs-${s.id}`} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50/70 transition">
                           <div className="flex items-start gap-3 min-w-0">
                             <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600">
@@ -1632,7 +1676,7 @@ export default function AdminDashboard({
                             }}
                             className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 border border-indigo-200"
                           >
-                            📎 View Card/Slip
+                            📎 View File
                           </button>
                         </div>
                       )}
@@ -1696,29 +1740,68 @@ export default function AdminDashboard({
                 )}
               </div>
 
-              {/* Desktop View: Real Data Table Grid */}
-              <div className="hidden sm:block max-h-[calc(100dvh-210px)] overflow-auto">
-                <table className="w-full border-collapse text-left text-xs">
-                  <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50/95 backdrop-blur-md text-[11px] font-bold uppercase tracking-wider text-slate-600">
+              {/* Desktop View: Excel-Style Data Table Grid */}
+              <div className="hidden sm:block max-h-[calc(100dvh-210px)] overflow-auto border-t border-slate-200">
+                <table className="w-full border-collapse text-left text-xs [&_th]:border-r [&_th]:border-slate-200/90 [&_th:last-child]:border-r-0 [&_td]:border-r [&_td]:border-slate-200/80 [&_td:last-child]:border-r-0">
+                  <thead className="sticky top-0 z-10 border-b-2 border-slate-300/80 bg-slate-100/95 backdrop-blur-md text-[11px] font-bold uppercase tracking-wider text-slate-700">
                     <tr>
-                      <th className="px-4 py-3.5">Employee</th>
-                      <th className="px-4 py-3.5">Leave Period</th>
-                      <th className="px-4 py-3.5">Type & Duration</th>
-                      <th className="px-4 py-3.5">Annual Quota</th>
-                      <th className="px-4 py-3.5">Reason</th>
-                      <th className="px-4 py-3.5 text-center">Status</th>
-                      <th className="px-4 py-3.5 text-right">Review Action</th>
+                      <th className="px-3.5 py-2.5">Employee</th>
+                      <th className="px-3.5 py-2.5">Leave Period</th>
+                      <th className="px-3.5 py-2.5">Type &amp; Duration</th>
+                      <th className="px-3.5 py-2.5">Annual Quota</th>
+                      <th className="px-3.5 py-2.5">Reason</th>
+                      <th className="px-3.5 py-2.5 text-center">Status</th>
+                      <th className="px-3.5 py-2.5 text-right">Review Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
-                    {filteredLeaves.map((l) => {
+                  <tbody className="divide-y divide-slate-200/90 bg-white">
+                    {filteredLeaves.map((l, idx) => {
                       const totalQuota = Number(l.applicant?.annual_leave_quota || 18);
                       const used = Number(l.applicant?.leaves_used || 0);
                       const remaining = Math.max(0, totalQuota - used);
                       const isDateRange = l.end_date && l.end_date !== l.start_date;
+                      const isResolved = l.status !== 'pending';
+                      const showResolvedDivider =
+                        filterStatus === 'all' &&
+                        isResolved &&
+                        (idx === 0 || filteredLeaves[idx - 1].status === 'pending');
+
+                        const hideCollapsedRow = filterStatus === 'all' && isResolved && !showResolvedLeaves;
 
                       return (
-                        <tr key={l.id} className="hover:bg-slate-50/70 transition">
+                        <Fragment key={l.id}>
+                          {showResolvedDivider && (
+                            <tr
+                              onClick={() => setShowResolvedLeaves((v) => !v)}
+                              className="cursor-pointer bg-slate-50/95 hover:bg-slate-100/80 transition select-none"
+                            >
+                              <td colSpan={7} className="px-4 py-2">
+                                <div className="flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-600">
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <ChevronRight
+                                      className={`h-3.5 w-3.5 text-slate-500 transition-transform ${
+                                        showResolvedLeaves ? 'rotate-90' : ''
+                                      }`}
+                                    />
+                                    <span>
+                                      Resolved / Past Decisions ({filteredLeaves.filter((x) => x.status !== 'pending').length})
+                                    </span>
+                                  </span>
+                                  <span className="text-[10px] text-slate-400">
+                                    {showResolvedLeaves ? 'Click to collapse' : 'Click to expand'}
+                                  </span>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                          {!hideCollapsedRow && (
+                            <tr
+                            className={`transition ${
+                              isResolved
+                                ? 'bg-slate-50/60 hover:bg-sky-50/40'
+                                : 'even:bg-slate-50/40 hover:bg-sky-50/50'
+                            }`}
+                          >
                           {/* Col 1: Employee */}
                           <td className="px-4 py-3.5 max-w-[220px]">
                             <button
@@ -1833,7 +1916,7 @@ export default function AdminDashboard({
                                   }}
                                   className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700 hover:bg-indigo-100 border border-indigo-200 cursor-pointer"
                                 >
-                                  📎 View Attached Card/Slip
+                                  📎 View File
                                 </button>
                               )}
                             </div>
@@ -1900,6 +1983,8 @@ export default function AdminDashboard({
                             )}
                           </td>
                         </tr>
+                          )}
+                        </Fragment>
                       );
                     })}
 
@@ -1959,7 +2044,11 @@ export default function AdminDashboard({
                 </div>
               </div>
 
-              <div className="divide-y divide-slate-100">
+              <div className="hidden sm:grid sm:grid-cols-[1fr_290px] border-t border-b-2 border-slate-300/80 bg-slate-100/95 text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                <div className="px-4 py-2.5 border-r border-slate-200/90">Applicant &amp; Advance Details</div>
+                <div className="px-4 py-2.5 text-right">Status &amp; Review Action</div>
+              </div>
+              <div className="divide-y divide-slate-200/90">
                 {filteredAdvances.map((a) => {
                   const emiMatch = typeof a.reason === 'string' ? a.reason.match(/^\[EMI:\s*([^\]]+)\]\s*(.*)$/i) : null;
                   const emiLabel = emiMatch?.[1];
@@ -1967,8 +2056,8 @@ export default function AdminDashboard({
                   const isBusy = busyId === a.id;
 
                   return (
-                    <div key={a.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 hover:bg-slate-50/70 transition">
-                      <div className="space-y-1.5 min-w-0">
+                    <div key={a.id} className="flex flex-col sm:grid sm:grid-cols-[1fr_290px] sm:items-stretch even:bg-slate-50/40 hover:bg-sky-50/50 transition">
+                      <div className="p-3.5 sm:px-4 sm:py-3 space-y-1.5 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                           <button
                             type="button"
@@ -2008,7 +2097,7 @@ export default function AdminDashboard({
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 border-t sm:border-t-0 pt-2.5 sm:pt-0 shrink-0">
+                      <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 border-t border-slate-200/80 sm:border-t-0 sm:border-l sm:border-slate-200/80 px-3.5 py-2.5 sm:px-4 sm:py-3 shrink-0">
                         <div className="flex flex-col items-start sm:items-end">
                           {statusBadge(a.status)}
                           {getApproverName(a) && (
@@ -2098,12 +2187,16 @@ export default function AdminDashboard({
                 </div>
               </div>
 
-              <div className="divide-y divide-slate-100">
+              <div className="hidden sm:grid sm:grid-cols-[1fr_290px] border-t border-b-2 border-slate-300/80 bg-slate-100/95 text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                <div className="px-4 py-2.5 border-r border-slate-200/90">Item &amp; Request Details</div>
+                <div className="px-4 py-2.5 text-right">Status &amp; Dispatch Action</div>
+              </div>
+              <div className="divide-y divide-slate-200/90">
                 {filteredStore.map((s) => {
                   const isBusy = busyId === s.id;
                   return (
-                    <div key={s.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 transition">
-                      <div className="space-y-1 min-w-0">
+                    <div key={s.id} className="flex flex-col sm:grid sm:grid-cols-[1fr_290px] sm:items-stretch even:bg-slate-50/40 hover:bg-sky-50/50 transition">
+                      <div className="p-3.5 sm:px-4 sm:py-3 space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-bold text-slate-900 text-xs sm:text-sm">{s.title}</span>
                           <span className="rounded bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-purple-700 uppercase border border-purple-200/60">
@@ -2123,7 +2216,7 @@ export default function AdminDashboard({
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 border-t sm:border-t-0 pt-2.5 sm:pt-0 shrink-0">
+                      <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 border-t border-slate-200/80 sm:border-t-0 sm:border-l sm:border-slate-200/80 px-3.5 py-2.5 sm:px-4 sm:py-3 shrink-0">
                         <div className="flex flex-col items-start sm:items-end">
                           {statusBadge(s.status)}
                           {getApproverName(s) && (
@@ -2174,17 +2267,23 @@ export default function AdminDashboard({
           {/* ================= TAB: ACTION HISTORY ================= */}
           {tab === 'history' && (() => {
             const q = historySearch.toLowerCase();
+            const matchesOutcome = (isPositive: boolean) =>
+              historyOutcome === 'all' || (historyOutcome === 'approved' ? isPositive : !isPositive);
+
             const historyLeaves = allLeaves.filter(
               (l) =>
                 l.status !== 'pending' &&
+                matchesOutcome(l.status === 'approved') &&
                 (!q ||
                   l.applicant?.full_name?.toLowerCase().includes(q) ||
                   l.applicant?.emp_code?.toLowerCase().includes(q) ||
-                  l.applicant?.department?.toLowerCase().includes(q))
+                  l.applicant?.department?.toLowerCase().includes(q) ||
+                  l.reason?.toLowerCase().includes(q))
             );
             const historyAdvances = visibleAdvances.filter(
               (a) =>
                 ['paid_settled', 'rejected_by_boss', 'guarantor_rejected'].includes(a.status) &&
+                matchesOutcome(a.status === 'paid_settled') &&
                 (!q ||
                   a.applicant?.full_name?.toLowerCase().includes(q) ||
                   a.applicant?.emp_code?.toLowerCase().includes(q) ||
@@ -2193,6 +2292,7 @@ export default function AdminDashboard({
             const historyStore = visibleStore.filter(
               (s) =>
                 ['issued_completed', 'rejected_by_mdo'].includes(s.status) &&
+                matchesOutcome(s.status === 'issued_completed') &&
                 (!q ||
                   s.title?.toLowerCase().includes(q) ||
                   s.applicant?.full_name?.toLowerCase().includes(q) ||
@@ -2200,29 +2300,77 @@ export default function AdminDashboard({
                   s.category?.toLowerCase().includes(q))
             );
 
+            const activeHistoryCount =
+              historyType === 'leaves'
+                ? historyLeaves.length
+                : historyType === 'advances'
+                ? historyAdvances.length
+                : historyStore.length;
+
             return (
               <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-x-clip">
-                <div className="sticky top-0 z-20 rounded-t-xl flex flex-col gap-3 border-b border-slate-200/80 bg-slate-50/95 backdrop-blur-md p-3.5 sm:px-5 sm:py-3.5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="sticky top-0 z-20 rounded-t-xl flex flex-col gap-3 border-b border-slate-200/80 bg-slate-50/95 backdrop-blur-md p-3.5 sm:px-5 sm:py-3.5 lg:flex-row lg:items-center lg:justify-between">
                   <div>
-                    <h2 className="text-xs font-bold tracking-tight text-slate-900 uppercase">Action History / Archive</h2>
-                    <p className="text-[11px] text-slate-500 mt-0.5">All approved, rejected, settled &amp; issued records</p>
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-xs font-bold tracking-tight text-slate-900 uppercase">
+                        Action History / Archive
+                      </h2>
+                      <span className="rounded-full bg-slate-200/80 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-600 tabular-nums">
+                        {activeHistoryCount}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Audit ledger of approved, rejected, settled &amp; issued records
+                    </p>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
-                    <div className="relative w-full sm:w-52">
+                  <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 w-full lg:w-auto">
+                    <div className="relative w-full sm:w-48">
                       <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
                       <input
                         type="text"
-                        placeholder="Search archive..."
+                        placeholder="Search name, code, item..."
                         value={historySearch}
                         onChange={(e) => setHistorySearch(e.target.value)}
-                        className="h-8 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 text-xs text-slate-900 outline-none focus:border-slate-400"
+                        className="h-8 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-7 text-xs text-slate-900 outline-none focus:border-slate-400"
                       />
+                      {historySearch && (
+                        <button
+                          type="button"
+                          onClick={() => setHistorySearch('')}
+                          className="absolute right-2 top-2 text-slate-400 hover:text-slate-700"
+                          aria-label="Clear search"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </div>
 
-                    <div className="flex items-center rounded-lg border border-slate-200 bg-white p-1 text-[11px] font-semibold text-slate-600">
+                    <div className="grid grid-cols-3 sm:flex items-center rounded-lg border border-slate-200 bg-white p-0.5 text-[11px] font-semibold text-slate-600">
+                      {([
+                        { id: 'all', label: 'All' },
+                        { id: 'approved', label: 'Approved' },
+                        { id: 'rejected', label: 'Rejected' },
+                      ] as const).map((o) => (
+                        <button
+                          key={o.id}
+                          type="button"
+                          onClick={() => setHistoryOutcome(o.id)}
+                          className={`rounded-md px-2.5 py-1 text-[11px] transition ${
+                            historyOutcome === o.id
+                              ? 'bg-slate-900 font-bold text-white'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          {o.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center rounded-lg border border-slate-200 bg-white p-0.5 text-[11px] font-semibold text-slate-600">
                       {canSeeLeaves && (
                         <button
+                          type="button"
                           onClick={() => setHistoryType('leaves')}
                           className={`flex-1 sm:flex-initial rounded-md px-2.5 py-1 text-xs transition ${
                             historyType === 'leaves' ? 'bg-slate-900 font-bold text-white' : 'text-slate-600 hover:text-slate-900'
@@ -2233,6 +2381,7 @@ export default function AdminDashboard({
                       )}
                       {canSeeAdvances && (
                         <button
+                          type="button"
                           onClick={() => setHistoryType('advances')}
                           className={`flex-1 sm:flex-initial rounded-md px-2.5 py-1 text-xs transition ${
                             historyType === 'advances' ? 'bg-slate-900 font-bold text-white' : 'text-slate-600 hover:text-slate-900'
@@ -2243,6 +2392,7 @@ export default function AdminDashboard({
                       )}
                       {canSeeStore && (
                         <button
+                          type="button"
                           onClick={() => setHistoryType('store')}
                           className={`flex-1 sm:flex-initial rounded-md px-2.5 py-1 text-xs transition ${
                             historyType === 'store' ? 'bg-slate-900 font-bold text-white' : 'text-slate-600 hover:text-slate-900'
@@ -2255,123 +2405,394 @@ export default function AdminDashboard({
                   </div>
                 </div>
 
-                <div className="divide-y divide-slate-100">
+                {/* ================= ARCHIVE: LEAVES ================= */}
                 {historyType === 'leaves' && canSeeLeaves && (
-                    historyLeaves.length > 0 ? historyLeaves.map((l) => (
-                      <div key={l.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70">
-                        <div className="space-y-1 min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => openEmployeeHistory(l.applicant, l.user_id)}
-                              className="font-bold text-slate-900 text-xs hover:text-emerald-700 hover:underline underline-offset-2 text-left"
-                            >
-                              {l.applicant?.full_name}
-                            </button>
-                            <span className="font-mono text-[10px] text-slate-500">{l.applicant?.emp_code} • {l.applicant?.department}</span>
-                            <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700">
-                              {l.end_date && l.end_date !== l.start_date ? `${formatDate(l.start_date)} → ${formatDate(l.end_date)}` : formatDate(l.start_date)} · {formatLeaveDuration(l)}
-                            </span>
-                            {l.created_at && (
-                              <span className="inline-flex items-center gap-1 font-mono text-[10px] text-slate-400">
-                                <Clock className="h-3 w-3" />
-                                Applied: {formatAppliedAt(l.created_at)}
+                  <>
+                    {/* Mobile Cards */}
+                    <div className="block sm:hidden divide-y divide-slate-200/80">
+                      {historyLeaves.length > 0 ? (
+                        historyLeaves.map((l) => (
+                          <div key={l.id} className="p-3.5 space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() => openEmployeeHistory(l.applicant, l.user_id)}
+                                className="min-w-0 text-left"
+                              >
+                                <p className="text-xs font-bold text-slate-900 truncate">{l.applicant?.full_name}</p>
+                                <p className="font-mono text-[10px] text-slate-500">
+                                  {l.applicant?.emp_code} • {l.applicant?.department}
+                                </p>
+                              </button>
+                              <div className="flex flex-col items-end shrink-0">
+                                {statusBadge(l.status)}
+                                {getApproverName(l) && (
+                                  <span className="mt-0.5 text-[10px] text-slate-500">
+                                    by <strong className="text-slate-700">{getApproverName(l)}</strong>
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                              <span className="font-mono font-semibold text-slate-700">
+                                {l.end_date && l.end_date !== l.start_date
+                                  ? `${formatDate(l.start_date)} → ${formatDate(l.end_date)}`
+                                  : formatDate(l.start_date)}
                               </span>
+                              <span className="rounded bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700 border border-blue-200/60">
+                                {formatLeaveDuration(l)}
+                              </span>
+                            </div>
+                            {l.reason && <p className="text-xs text-slate-700 break-words">{formatReason(l.reason)}</p>}
+                            {l.remarks && (
+                              <p className="rounded bg-amber-50/70 px-2 py-1 text-[11px] text-amber-900 border border-amber-200/60">
+                                Note: {l.remarks}
+                              </p>
+                            )}
+                            {l.status === 'approved' && (currentUser.role === 'boss' || currentUser.role === 'hr_mdo') && (
+                              <button
+                                type="button"
+                                onClick={() => setActiveAction({ id: l.id, type: 'revoke', applicantName: l.applicant?.full_name })}
+                                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1 text-[11px] font-semibold text-rose-700"
+                              >
+                                <RotateCcw className="h-3 w-3" />
+                                <span>Revoke Approval</span>
+                              </button>
                             )}
                           </div>
-                          {l.reason && <p className="text-xs text-slate-700 whitespace-pre-wrap break-words">{formatReason(l.reason)}</p>}
-                          {l.remarks && <p className="text-[11px] text-amber-800">Note: {l.remarks}</p>}
-                        </div>
-                        <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
-                          <div className="flex flex-col items-start sm:items-end">
-                            {statusBadge(l.status)}
-                            {getApproverName(l) && (
-                              <span className="mt-0.5 text-[10px] text-slate-500">
-                                by <strong className="text-slate-700">{getApproverName(l)}</strong>
+                        ))
+                      ) : (
+                        <div className="p-12 text-center text-xs text-slate-400">No leave history records.</div>
+                      )}
+                    </div>
+
+                    {/* Desktop Excel Audit Grid */}
+                    <div className="hidden sm:block max-h-[calc(100dvh-210px)] overflow-auto border-t border-slate-200">
+                      <table className="w-full border-collapse text-left text-xs [&_th]:border-r [&_th]:border-slate-200/90 [&_th:last-child]:border-r-0 [&_td]:border-r [&_td]:border-slate-200/80 [&_td:last-child]:border-r-0">
+                        <thead className="sticky top-0 z-10 border-b-2 border-slate-300/80 bg-slate-100/95 backdrop-blur-md text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                          <tr>
+                            <th className="px-3.5 py-2.5">Employee</th>
+                            <th className="px-3.5 py-2.5">Leave Period</th>
+                            <th className="px-3.5 py-2.5">Duration</th>
+                            <th className="px-3.5 py-2.5">Reason &amp; Note</th>
+                            <th className="px-3.5 py-2.5 text-center">Decision</th>
+                            <th className="px-3.5 py-2.5 text-right">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200/90 bg-white">
+                          {historyLeaves.map((l) => {
+                            const isDateRange = l.end_date && l.end_date !== l.start_date;
+                            return (
+                              <tr key={l.id} className="even:bg-slate-50/40 hover:bg-sky-50/50 transition">
+                                <td className="px-3.5 py-3 max-w-[220px]">
+                                  <button
+                                    type="button"
+                                    onClick={() => openEmployeeHistory(l.applicant, l.user_id)}
+                                    className="group flex items-center gap-2.5 text-left min-w-0 w-full"
+                                  >
+                                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-900 font-bold text-[10px] text-white group-hover:bg-emerald-700 transition">
+                                      {getInitials(l.applicant?.full_name)}
+                                    </div>
+                                    <div className="min-w-0">
+                                      <div className="font-bold text-slate-900 truncate group-hover:text-emerald-700 group-hover:underline underline-offset-2">
+                                        {l.applicant?.full_name}
+                                      </div>
+                                      <div className="font-mono text-[10px] text-slate-500 truncate">
+                                        {l.applicant?.emp_code} • {l.applicant?.department}
+                                      </div>
+                                    </div>
+                                  </button>
+                                </td>
+                                <td className="px-3.5 py-3 whitespace-nowrap">
+                                  <div className="font-mono font-semibold text-slate-800">
+                                    {isDateRange ? `${formatDate(l.start_date)} → ${formatDate(l.end_date)}` : formatDate(l.start_date)}
+                                  </div>
+                                  {l.created_at && (
+                                    <div className="mt-0.5 flex items-center gap-1 font-mono text-[10px] text-slate-400">
+                                      <Clock className="h-3 w-3" />
+                                      <span>Applied: {formatAppliedAt(l.created_at)}</span>
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="px-3.5 py-3 whitespace-nowrap">
+                                  <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 border border-blue-200/60">
+                                    {formatLeaveDuration(l)}
+                                  </span>
+                                  {l.type === 'short_leave' && l.start_time && (
+                                    <div className="mt-1 font-mono text-[10px] font-bold text-indigo-600">
+                                      {l.start_time} - {l.end_time}
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="px-3.5 py-3 max-w-[260px]">
+                                  <div className="space-y-1">
+                                    <p className="text-slate-800 font-medium line-clamp-2 break-words">
+                                      {formatReason(l.reason)}
+                                    </p>
+                                    {l.remarks && (
+                                      <p className="rounded bg-amber-50/80 px-2 py-0.5 text-[10px] font-medium text-amber-900 border border-amber-200/60">
+                                        Note: {l.remarks}
+                                      </p>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="px-3.5 py-3 text-center whitespace-nowrap">
+                                  {statusBadge(l.status)}
+                                  {getApproverName(l) && (
+                                    <div className="mt-1 text-[10px] text-slate-500">
+                                      by <strong className="text-slate-700">{getApproverName(l)}</strong>
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="px-3.5 py-3 text-right whitespace-nowrap">
+                                  {l.status === 'approved' && (currentUser.role === 'boss' || currentUser.role === 'hr_mdo') ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => setActiveAction({ id: l.id, type: 'revoke', applicantName: l.applicant?.full_name })}
+                                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 transition active:scale-95"
+                                    >
+                                      <RotateCcw className="h-3 w-3" />
+                                      <span>Revoke Approval</span>
+                                    </button>
+                                  ) : (
+                                    <span className="text-[11px] text-slate-400">—</span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                          {historyLeaves.length === 0 && (
+                            <tr>
+                              <td colSpan={6} className="p-12 text-center text-xs text-slate-400">
+                                No leave history records match your filter.
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
+
+                {/* ================= ARCHIVE: ADVANCES ================= */}
+                {historyType === 'advances' && canSeeAdvances && (
+                  <>
+                    {/* Mobile Cards */}
+                    <div className="block sm:hidden divide-y divide-slate-200/80">
+                      {historyAdvances.length > 0 ? (
+                        historyAdvances.map((a) => (
+                          <div key={a.id} className="p-3.5 space-y-1.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() => openEmployeeHistory(a.applicant, a.user_id)}
+                                className="text-left min-w-0"
+                              >
+                                <p className="text-xs font-bold text-slate-900 truncate">{a.applicant?.full_name}</p>
+                                <p className="font-mono text-[10px] text-slate-500">{a.applicant?.emp_code}</p>
+                              </button>
+                              <span className="rounded bg-emerald-50 px-2 py-0.5 font-mono text-xs font-bold text-emerald-800 border border-emerald-200/60 shrink-0">
+                                ₹{Number(a.amount).toLocaleString('en-IN')}
                               </span>
-                            )}
+                            </div>
+                            <p className="text-xs text-slate-600 break-words">
+                              {(typeof a.reason === 'string' ? a.reason.replace(/^\[EMI:\s*[^\]]+\]\s*/i, '') : a.reason) || 'Salary Advance'}
+                            </p>
+                            <div className="flex items-center justify-between pt-1">
+                              {statusBadge(a.status)}
+                              {getApproverName(a) && (
+                                <span className="text-[10px] text-slate-500">
+                                  by <strong className="text-slate-700">{getApproverName(a)}</strong>
+                                </span>
+                              )}
+                            </div>
                           </div>
-                          {l.status === 'approved' && (currentUser.role === 'boss' || currentUser.role === 'hr_mdo') && (
-                            <button
-                              onClick={() => setActiveAction({ id: l.id, type: 'revoke', applicantName: l.applicant?.full_name })}
-                              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
-                            >
-                              <RotateCcw className="h-3 w-3" />
-                              <span>Revoke</span>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    )) : <div className="p-12 text-center text-xs text-slate-400">No leave history records.</div>
-                  )}
+                        ))
+                      ) : (
+                        <div className="p-12 text-center text-xs text-slate-400">No advance history records.</div>
+                      )}
+                    </div>
 
-{historyType === 'advances' && canSeeAdvances && (
-                    historyAdvances.length > 0 ? historyAdvances.map((a) => (
-                      <div key={a.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70">
-                        <div className="space-y-1 min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => openEmployeeHistory(a.applicant, a.user_id)}
-                              className="font-bold text-slate-900 text-xs hover:text-emerald-700 hover:underline underline-offset-2 text-left"
-                            >
-                              {a.applicant?.full_name}
-                            </button>
-                            <span className="font-mono text-[10px] text-slate-500">{a.applicant?.emp_code}</span>
-                            <span className="rounded bg-emerald-50 px-2 py-0.5 font-mono text-xs font-bold text-emerald-800 border border-emerald-200/60">
-                              ₹{Number(a.amount).toLocaleString('en-IN')}
-                            </span>
-                          </div>
-                          <p className="text-xs text-slate-600 whitespace-pre-wrap break-words">
-                            {(typeof a.reason === 'string' ? a.reason.replace(/^\[EMI:\s*[^\]]+\]\s*/i, '') : a.reason) || 'Salary Advance'}
-                          </p>
-                        </div>
-                        <div className="flex flex-col items-start sm:items-end shrink-0">
-                          {statusBadge(a.status)}
-                          {getApproverName(a) && (
-                            <span className="mt-0.5 text-[10px] text-slate-500">
-                              by <strong className="text-slate-700">{getApproverName(a)}</strong>
-                            </span>
+                    {/* Desktop Excel Audit Grid */}
+                    <div className="hidden sm:block max-h-[calc(100dvh-210px)] overflow-auto border-t border-slate-200">
+                      <table className="w-full border-collapse text-left text-xs [&_th]:border-r [&_th]:border-slate-200/90 [&_th:last-child]:border-r-0 [&_td]:border-r [&_td]:border-slate-200/80 [&_td:last-child]:border-r-0">
+                        <thead className="sticky top-0 z-10 border-b-2 border-slate-300/80 bg-slate-100/95 backdrop-blur-md text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                          <tr>
+                            <th className="px-3.5 py-2.5">Applicant</th>
+                            <th className="px-3.5 py-2.5">Amount &amp; EMI</th>
+                            <th className="px-3.5 py-2.5">Reason</th>
+                            <th className="px-3.5 py-2.5">Guarantors</th>
+                            <th className="px-3.5 py-2.5 text-right">Final Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200/90 bg-white">
+                          {historyAdvances.map((a) => {
+                            const emiMatch = typeof a.reason === 'string' ? a.reason.match(/^\[EMI:\s*([^\]]+)\]\s*(.*)$/i) : null;
+                            return (
+                              <tr key={a.id} className="even:bg-slate-50/40 hover:bg-sky-50/50 transition">
+                                <td className="px-3.5 py-3">
+                                  <button
+                                    type="button"
+                                    onClick={() => openEmployeeHistory(a.applicant, a.user_id)}
+                                    className="text-left group"
+                                  >
+                                    <div className="font-bold text-slate-900 group-hover:text-emerald-700 group-hover:underline underline-offset-2">
+                                      {a.applicant?.full_name}
+                                    </div>
+                                    <div className="font-mono text-[10px] text-slate-500">
+                                      {a.applicant?.emp_code}
+                                      {a.applicant?.department ? ` • ${a.applicant.department}` : ''}
+                                    </div>
+                                  </button>
+                                </td>
+                                <td className="px-3.5 py-3 whitespace-nowrap">
+                                  <span className="rounded bg-emerald-50 px-2 py-0.5 font-mono text-xs font-bold text-emerald-800 border border-emerald-200/60 tabular-nums">
+                                    ₹{Number(a.amount).toLocaleString('en-IN')}
+                                  </span>
+                                  {emiMatch?.[1] && (
+                                    <div className="mt-1 font-mono text-[10px] font-semibold text-indigo-700">
+                                      EMI: {emiMatch[1]}
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="px-3.5 py-3 max-w-[260px]">
+                                  <p className="text-slate-700 break-words">
+                                    {(emiMatch ? emiMatch[2] : a.reason) || 'Salary Advance'}
+                                  </p>
+                                </td>
+                                <td className="px-3.5 py-3">
+                                  <div className="flex flex-wrap gap-1">
+                                    {(a.guarantors || []).map((g: any, idx: number) => (
+                                      <span
+                                        key={idx}
+                                        className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] text-slate-600"
+                                      >
+                                        {g.guarantor?.full_name || 'Staff'}
+                                      </span>
+                                    ))}
+                                  </div>
+                                </td>
+                                <td className="px-3.5 py-3 text-right whitespace-nowrap">
+                                  <div className="inline-flex flex-col items-end">
+                                    {statusBadge(a.status)}
+                                    {getApproverName(a) && (
+                                      <span className="mt-0.5 text-[10px] text-slate-500">
+                                        by <strong className="text-slate-700">{getApproverName(a)}</strong>
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                          {historyAdvances.length === 0 && (
+                            <tr>
+                              <td colSpan={5} className="p-12 text-center text-xs text-slate-400">
+                                No advance history records match your filter.
+                              </td>
+                            </tr>
                           )}
-                        </div>
-                      </div>
-                    )) : <div className="p-12 text-center text-xs text-slate-400">No advance history records.</div>
-                  )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
 
-                  {historyType === 'store' && canSeeStore && (
-                    historyStore.length > 0 ? historyStore.map((s) => (
-                      <div key={s.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70">
-                        <div className="space-y-1 min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-bold text-slate-900 text-xs">{s.title}</span>
-                            <span className="rounded bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-purple-700 uppercase">
-                              {s.category.replace('_', ' ')}
-                            </span>
+                {/* ================= ARCHIVE: STORE ================= */}
+                {historyType === 'store' && canSeeStore && (
+                  <>
+                    {/* Mobile Cards */}
+                    <div className="block sm:hidden divide-y divide-slate-200/80">
+                      {historyStore.length > 0 ? (
+                        historyStore.map((s) => (
+                          <div key={s.id} className="p-3.5 space-y-1.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-slate-900 truncate">{s.title}</p>
+                                <p className="text-[11px] text-slate-500">
+                                  {s.applicant?.full_name} ({s.applicant?.emp_code})
+                                </p>
+                              </div>
+                              <span className="rounded bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-purple-700 uppercase shrink-0">
+                                {s.category.replace('_', ' ')}
+                              </span>
+                            </div>
+                            {s.description && <p className="text-xs text-slate-600">{s.description}</p>}
+                            <div className="flex items-center justify-between pt-1">
+                              {statusBadge(s.status)}
+                              {getApproverName(s) && (
+                                <span className="text-[10px] text-slate-500">
+                                  by <strong className="text-slate-700">{getApproverName(s)}</strong>
+                                </span>
+                              )}
+                            </div>
                           </div>
-                          <p className="text-xs text-slate-500">
-                            By{' '}
-                            <button
-                              type="button"
-                              onClick={() => openEmployeeHistory(s.applicant, s.user_id)}
-                              className="font-bold text-slate-700 hover:text-emerald-700 hover:underline underline-offset-2"
-                            >
-                              {s.applicant?.full_name}
-                            </button>{' '}
-                            ({s.applicant?.emp_code}) {s.description && `• ${s.description}`}
-                          </p>
-                        </div>
-                        <div className="flex flex-col items-start sm:items-end shrink-0">
-                          {statusBadge(s.status)}
-                          {getApproverName(s) && (
-                            <span className="mt-0.5 text-[10px] text-slate-500">
-                              by <strong className="text-slate-700">{getApproverName(s)}</strong>
-                            </span>
+                        ))
+                      ) : (
+                        <div className="p-12 text-center text-xs text-slate-400">No store history records.</div>
+                      )}
+                    </div>
+
+                    {/* Desktop Excel Audit Grid */}
+                    <div className="hidden sm:block max-h-[calc(100dvh-210px)] overflow-auto border-t border-slate-200">
+                      <table className="w-full border-collapse text-left text-xs [&_th]:border-r [&_th]:border-slate-200/90 [&_th:last-child]:border-r-0 [&_td]:border-r [&_td]:border-slate-200/80 [&_td:last-child]:border-r-0">
+                        <thead className="sticky top-0 z-10 border-b-2 border-slate-300/80 bg-slate-100/95 backdrop-blur-md text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                          <tr>
+                            <th className="px-3.5 py-2.5">Item / Work</th>
+                            <th className="px-3.5 py-2.5">Category</th>
+                            <th className="px-3.5 py-2.5">Requested By</th>
+                            <th className="px-3.5 py-2.5">Details</th>
+                            <th className="px-3.5 py-2.5 text-right">Final Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200/90 bg-white">
+                          {historyStore.map((s) => (
+                            <tr key={s.id} className="even:bg-slate-50/40 hover:bg-sky-50/50 transition">
+                              <td className="px-3.5 py-3 font-bold text-slate-900">{s.title}</td>
+                              <td className="px-3.5 py-3 whitespace-nowrap">
+                                <span className="rounded bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-purple-700 uppercase border border-purple-200/60">
+                                  {s.category.replace('_', ' ')}
+                                </span>
+                              </td>
+                              <td className="px-3.5 py-3 whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={() => openEmployeeHistory(s.applicant, s.user_id)}
+                                  className="text-left group"
+                                >
+                                  <div className="font-semibold text-slate-800 group-hover:text-emerald-700 group-hover:underline underline-offset-2">
+                                    {s.applicant?.full_name}
+                                  </div>
+                                  <div className="font-mono text-[10px] text-slate-500">{s.applicant?.emp_code}</div>
+                                </button>
+                              </td>
+                              <td className="px-3.5 py-3 max-w-[260px] text-slate-600 break-words">
+                                {s.description || '—'}
+                              </td>
+                              <td className="px-3.5 py-3 text-right whitespace-nowrap">
+                                <div className="inline-flex flex-col items-end">
+                                  {statusBadge(s.status)}
+                                  {getApproverName(s) && (
+                                    <span className="mt-0.5 text-[10px] text-slate-500">
+                                      by <strong className="text-slate-700">{getApproverName(s)}</strong>
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                          {historyStore.length === 0 && (
+                            <tr>
+                              <td colSpan={5} className="p-12 text-center text-xs text-slate-400">
+                                No store history records match your filter.
+                              </td>
+                            </tr>
                           )}
-                        </div>
-                      </div>
-                    )) : <div className="p-12 text-center text-xs text-slate-400">No store history records.</div>
-                  )}
-                </div>
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
               </div>
             );
           })()}
@@ -2455,21 +2876,21 @@ export default function AdminDashboard({
                 })}
               </div>
 
-              <div className="hidden sm:block max-h-[calc(100dvh-210px)] overflow-auto">
-                <table className="w-full border-collapse text-left text-xs">
-                  <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50/95 backdrop-blur-md text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                  <tr>
-                      <th className="px-4 py-3">Employee</th>
-                      <th className="px-4 py-3">Department</th>
-                      <th className="px-4 py-3">Annual Leaves</th>
-                      <th className="px-4 py-3">Guarantor Lock</th>
-                      <th className="px-4 py-3">Authority Role</th>
-                      <th className="px-4 py-3 text-right">360° Record</th>
+              <div className="hidden sm:block max-h-[calc(100dvh-210px)] overflow-auto border-t border-slate-200">
+                <table className="w-full border-collapse text-left text-xs [&_th]:border-r [&_th]:border-slate-200/90 [&_th:last-child]:border-r-0 [&_td]:border-r [&_td]:border-slate-200/80 [&_td:last-child]:border-r-0">
+                  <thead className="sticky top-0 z-10 border-b-2 border-slate-300/80 bg-slate-100/95 backdrop-blur-md text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                    <tr>
+                      <th className="px-3.5 py-2.5">Employee</th>
+                      <th className="px-3.5 py-2.5">Department</th>
+                      <th className="px-3.5 py-2.5">Annual Leaves</th>
+                      <th className="px-3.5 py-2.5">Guarantor Lock</th>
+                      <th className="px-3.5 py-2.5">Authority Role</th>
+                      <th className="px-3.5 py-2.5 text-right">360° Record</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
+                  <tbody className="divide-y divide-slate-200/90 bg-white">
                     {filteredStaff.map((s) => (
-                      <tr key={s.id} className="hover:bg-slate-50/70">
+                      <tr key={s.id} className="even:bg-slate-50/40 hover:bg-sky-50/50 transition">
                         <td className="px-4 py-3">
                           <button
                             type="button"
@@ -3616,17 +4037,6 @@ export default function AdminDashboard({
             )}
           </button>
         )}
-        {(canSeeLeaves || canSeeAdvances || canSeeStore) && (
-          <button
-            onClick={() => setTab('history')}
-            className={`flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition ${
-              tab === 'history' ? 'text-slate-900 bg-slate-100' : 'text-slate-500'
-            }`}
-          >
-            <History className="h-4 w-4" />
-            <span>History</span>
-          </button>
-        )}
         {canSeeStaff && (
           <button
             onClick={() => setTab('staff')}
@@ -3647,6 +4057,17 @@ export default function AdminDashboard({
           >
             <UserCheck className="h-4 w-4" />
             <span>Desk</span>
+          </button>
+        )}
+        {(canSeeLeaves || canSeeAdvances || canSeeStore) && (
+          <button
+            onClick={() => setTab('history')}
+            className={`flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition ${
+              tab === 'history' ? 'text-slate-900 bg-slate-100' : 'text-slate-500'
+            }`}
+          >
+            <History className="h-4 w-4" />
+            <span>History</span>
           </button>
         )}
       </nav>
