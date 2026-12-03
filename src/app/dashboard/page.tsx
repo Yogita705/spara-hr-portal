@@ -33,7 +33,7 @@ export default async function DashboardPage() {
     ] = await Promise.all([
       supabaseAdmin
       .from('leave_requests')
-      .select('*, applicant:employees!leave_requests_user_id_fkey(full_name, emp_code, department, annual_leave_quota, leaves_used, boss_approval_only, specific_approver_id)')
+      .select('*, manager_reviewed_at, applicant:employees!leave_requests_user_id_fkey(full_name, emp_code, department, annual_leave_quota, leaves_used, boss_approval_only, specific_approver_id)')
       .order('created_at', { ascending: false })
       .limit(100),
     supabaseAdmin

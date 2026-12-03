@@ -399,6 +399,15 @@ export default function AdminDashboard({
     return `${l.type?.replace('_', ' ') || 'Leave'} (${l.days_count || 1}d)`;
   };
 
+  const parseLeaveNotes = (raw?: string | null): Array<{ sender: string; role?: string; text: string; at?: string }> => {
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    } catch {}
+    return [{ sender: 'Management', text: String(raw), at: '' }];
+  };
+
   const formatReason = (raw?: string | null) => {
     if (!raw) return '—';
     return (
@@ -1390,6 +1399,11 @@ export default function AdminDashboard({
                                   <span>{formatLeaveDuration(l)}</span>
                                   {l.reason ? ` — ${formatReason(l.reason)}` : ''}
                                 </p>
+                                {l.remarks && (
+                                  <p className="text-[11px] font-medium text-amber-900 bg-amber-50/90 rounded px-2 py-0.5 border border-amber-200/70 inline-block w-fit mt-0.5">
+                                    💬 Note: {l.remarks}
+                                  </p>
+                                )}
                                 {l.created_at && (
                                   <p className={`${isOpen ? 'flex' : 'hidden sm:flex'} items-center gap-1 font-mono text-[10px] text-slate-400`}>
                                     <Clock className="h-3 w-3 shrink-0" />
@@ -1647,6 +1661,11 @@ export default function AdminDashboard({
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
+                          {l.status === 'pending' && l.remarks && (
+                            <span className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-800 border border-amber-300">
+                              💬 Note Sent
+                            </span>
+                          )}
                           {statusBadge(l.status)}
                           <ChevronRight className={`h-4 w-4 text-slate-400 transition-transform ${isOpen ? 'rotate-90 text-slate-700' : ''}`} />
                         </div>
@@ -1701,6 +1720,20 @@ export default function AdminDashboard({
                           💬 Note: {l.remarks}
                         </p>
                       )}
+                      {l.manager_status === 'approved' && (
+                        <div className="flex items-center justify-between rounded-lg border border-emerald-200/80 bg-emerald-50/70 px-2.5 py-1.5 text-[11px]">
+                          <span className="flex items-center gap-1.5 font-semibold text-emerald-900">
+                            <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-600 text-[8px] font-black text-white">✓</span>
+                            Senior OK: {staffDirectory.find((s) => s.id === l.manager_id)?.full_name || 'Manager'}
+                          </span>
+                          {l.manager_reviewed_at && (
+                            <span className="font-mono text-[10px] text-slate-500">
+                              {formatAppliedAt(l.manager_reviewed_at)}
+                            </span>
+                          )}
+                        </div>
+                      )}
+
                       {l.status !== 'pending' && getApproverName(l) && (
                         <p className="text-[11px] font-medium text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-200/70">
                           {l.status === 'approved' ? '✓ Approved' : '✕ Rejected'} by <strong className="text-slate-900">{getApproverName(l)}</strong>
@@ -1817,13 +1850,14 @@ export default function AdminDashboard({
               {/* Desktop View: Excel-Style Data Table Grid */}
               <div className="hidden sm:block max-h-[calc(100dvh-210px)] overflow-auto border-t border-slate-200">
                 <table className="w-full border-collapse text-left text-xs [&_th]:border-r [&_th]:border-slate-200/90 [&_th:last-child]:border-r-0 [&_td]:border-r [&_td]:border-slate-200/80 [&_td:last-child]:border-r-0">
-                  <thead className="sticky top-0 z-10 border-b-2 border-slate-300/80 bg-slate-100/95 backdrop-blur-md text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                <thead className="sticky top-0 z-10 border-b-2 border-slate-300/80 bg-slate-100/95 backdrop-blur-md text-[11px] font-bold uppercase tracking-wider text-slate-700">
                     <tr>
                       <th className="px-3.5 py-2.5">Employee</th>
                       <th className="px-3.5 py-2.5">Leave Period</th>
                       <th className="px-3.5 py-2.5">Type &amp; Duration</th>
                       <th className="px-3.5 py-2.5">Annual Quota</th>
                       <th className="px-3.5 py-2.5">Reason</th>
+                      <th className="px-3.5 py-2.5">Notes</th>
                       <th className="px-3.5 py-2.5 text-center">Status</th>
                       <th className="px-3.5 py-2.5 text-right">Review Action</th>
                     </tr>
@@ -1849,7 +1883,7 @@ export default function AdminDashboard({
                               onClick={() => setShowResolvedLeaves((v) => !v)}
                               className="cursor-pointer bg-slate-50/95 hover:bg-slate-100/80 transition select-none"
                             >
-                              <td colSpan={7} className="px-4 py-2">
+                              <td colSpan={8} className="px-4 py-2">
                                 <div className="flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-600">
                                   <span className="inline-flex items-center gap-1.5">
                                     <ChevronRight
@@ -1914,12 +1948,12 @@ export default function AdminDashboard({
 
                           {/* Col 3: Type & Duration */}
                           <td className="px-4 py-3.5 whitespace-nowrap">
-                            <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 border border-blue-200/60">
+                            <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100/90 px-2 py-0.5 font-mono text-[11px] font-semibold tracking-tight text-slate-800 shadow-2xs">
                               {formatLeaveDuration(l)}
                             </span>
                             {l.type === 'short_leave' && l.start_time && (
-                              <div className="mt-1 font-mono text-[10px] font-bold text-indigo-600">
-                                ⏰ {l.start_time} - {l.end_time}
+                              <div className="mt-1 font-mono text-[10px] font-medium text-slate-500">
+                                {l.start_time} → {l.end_time}
                               </div>
                             )}
                           </td>
@@ -1931,9 +1965,9 @@ export default function AdminDashboard({
                           </td>
 
                           {/* Col 5: Reason & Attachment */}
-                          <td className="px-4 py-3.5 max-w-[210px]">
+                          <td className="px-3.5 py-3.5 max-w-[200px]">
                             <div className="flex flex-col items-start gap-1 min-w-0">
-                              <span className="line-clamp-2 font-medium text-slate-800 break-words" title={formatReason(l.reason)}>
+                              <span className="line-clamp-2 text-xs font-medium text-slate-800 break-words leading-snug" title={formatReason(l.reason)}>
                                 {formatReason(l.reason)}
                               </span>
                               {l.attachment_url && (
@@ -1944,24 +1978,17 @@ export default function AdminDashboard({
                                       const raw = l.attachment_url;
                                       if (!raw) return;
 
-                                      // Handles Base64 PDFs and Images without 414 error or "Untitled" block
                                       if (raw.startsWith('data:')) {
                                         const parts = raw.split(',');
                                         const mimeMatch = parts[0].match(/:(.*?);/);
                                         const mime = mimeMatch ? mimeMatch[1] : 'application/pdf';
-                                        
-                                        // Strip whitespace/newlines to avoid atob decoding errors
                                         const base64Data = parts[1].replace(/\s/g, '');
                                         const bstr = atob(base64Data);
                                         let n = bstr.length;
                                         const u8arr = new Uint8Array(n);
-                                        while (n--) {
-                                          u8arr[n] = bstr.charCodeAt(n);
-                                        }
-
+                                        while (n--) u8arr[n] = bstr.charCodeAt(n);
                                         const blob = new Blob([u8arr], { type: mime });
                                         const blobUrl = URL.createObjectURL(blob);
-
                                         const link = document.createElement('a');
                                         link.href = blobUrl;
                                         link.target = '_blank';
@@ -1969,18 +1996,15 @@ export default function AdminDashboard({
                                         document.body.appendChild(link);
                                         link.click();
                                         document.body.removeChild(link);
-
                                         setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
                                         return;
                                       }
 
-                                      // Handles full HTTP/HTTPS web links
                                       if (raw.startsWith('http://') || raw.startsWith('https://')) {
                                         window.open(raw, '_blank', 'noopener,noreferrer');
                                         return;
                                       }
 
-                                      // Handles Supabase storage file keys
                                       const fullUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/leave-attachments/${raw.replace(/^\/+/, '')}`;
                                       window.open(fullUrl, '_blank', 'noopener,noreferrer');
                                     } catch (err) {
@@ -1996,19 +2020,81 @@ export default function AdminDashboard({
                             </div>
                           </td>
 
-                          {/* Col 6: Status */}
+                          {/* Col 6: Dedicated Notes / Discussion Column */}
+                          <td className="px-3.5 py-3.5 max-w-[210px]">
+                            {(() => {
+                              const notes = parseLeaveNotes(l.remarks);
+                              if (notes.length === 0) {
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setActiveAction({ id: l.id, type: 'remark', applicantName: l.applicant?.full_name });
+                                      setActionInput('');
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-md border border-dashed border-slate-300 bg-slate-50/60 px-2 py-1 text-[11px] font-medium text-slate-500 hover:border-slate-400 hover:bg-slate-100 hover:text-slate-800 transition"
+                                    title="Add note"
+                                  >
+                                    <MessageSquareText className="h-3 w-3 text-slate-400" />
+                                    <span>+ Note</span>
+                                  </button>
+                                );
+                              }
+                              const latest = notes[notes.length - 1];
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActiveAction({ id: l.id, type: 'remark', applicantName: l.applicant?.full_name });
+                                    setActionInput('');
+                                  }}
+                                  className="group flex w-full flex-col items-start rounded-lg border border-slate-200/90 bg-slate-50/80 p-2 text-left transition hover:border-indigo-300 hover:bg-indigo-50/40 shadow-2xs"
+                                  title="Click to view full thread / reply"
+                                >
+                                  <div className="flex w-full items-center justify-between gap-1 text-[10px]">
+                                    <span className="font-semibold text-slate-700 truncate">{latest.sender}</span>
+                                    <span className="rounded bg-indigo-100 px-1 py-0.2 font-mono text-[9px] font-bold text-indigo-700">
+                                      {notes.length} {notes.length === 1 ? 'note' : 'notes'}
+                                    </span>
+                                  </div>
+                                  <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-600 group-hover:text-slate-900 leading-tight">
+                                    &ldquo;{latest.text}&rdquo;
+                                  </p>
+                                </button>
+                              );
+                            })()}
+                          </td>
+
+                          {/* Col 7: Status */}
                           <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                            {statusBadge(l.status)}
-                            {l.manager_status === 'approved' && (
-                              <div className="mt-1 text-[10px] font-semibold text-emerald-700">
-                                ✓ Senior OK ({staffDirectory.find((s) => s.id === l.manager_id)?.full_name || 'Manager'})
-                              </div>
-                            )}
-                            {l.status !== 'pending' && getApproverName(l) && (
-                              <div className="mt-1 text-[10px] font-medium text-slate-500">
-                                by <strong className="text-slate-700">{getApproverName(l)}</strong>
-                              </div>
-                            )}
+                            <div className="flex flex-col items-center gap-1.5">
+                              {statusBadge(l.status)}
+
+                              {l.manager_status === 'approved' && (
+                                <div className="inline-flex flex-col items-center rounded-lg border border-emerald-500/25 bg-emerald-50/70 px-2 py-1 shadow-2xs">
+                                  <div className="flex items-center gap-1 font-mono text-[10px] font-bold text-emerald-800">
+                                    <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-600 text-[8px] font-black text-white">
+                                      ✓
+                                    </span>
+                                    <span>Senior Endorsed</span>
+                                  </div>
+                                  <span className="text-[10px] font-semibold text-slate-700">
+                                    {staffDirectory.find((s) => s.id === l.manager_id)?.full_name || 'Reporting Senior'}
+                                  </span>
+                                  {l.manager_reviewed_at && (
+                                    <span className="font-mono text-[9px] text-slate-400">
+                                      {formatAppliedAt(l.manager_reviewed_at)}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+
+                              {l.status !== 'pending' && getApproverName(l) && (
+                                <div className="text-[10px] font-medium text-slate-500">
+                                  by <strong className="text-slate-700">{getApproverName(l)}</strong>
+                                </div>
+                              )}
+                            </div>
                           </td>
 
                           {/* Col 7: Actions */}
@@ -2029,34 +2115,22 @@ export default function AdminDashboard({
                               <div className="flex items-center justify-end gap-1.5">
                                 <button
                                   onClick={() => {
-                                    setActiveAction({ id: l.id, type: 'remark', applicantName: l.applicant?.full_name });
-                                    setActionInput('');
-                                  }}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition active:scale-95"
-                                  title="Send Note / Reschedule Advice"
-                                >
-                                  <MessageSquareText className="h-3.5 w-3.5 text-amber-600" />
-                                  <span>Note</span>
-                                </button>
-
-                                <button
-                                  onClick={() => {
                                     setActiveAction({ id: l.id, type: 'reject', applicantName: l.applicant?.full_name });
                                     setActionInput('');
                                   }}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 hover:border-rose-200 transition active:scale-95"
+                                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 transition shadow-2xs"
                                   title="Reject with Reason"
                                 >
-                                  <X className="h-3.5 w-3.5" />
+                                  <X className="h-3.5 w-3.5 text-slate-400 hover:text-rose-600" />
                                   <span>Reject</span>
                                 </button>
 
                                 <button
                                   disabled={busyId === l.id}
                                   onClick={() => setActiveAction({ id: l.id, type: 'approve', applicantName: l.applicant?.full_name, module: 'leave', detail: `${formatDate(l.start_date)} (${formatLeaveDuration(l)})` })}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700 transition active:scale-95 disabled:opacity-50"
+                                  className="inline-flex items-center gap-1.5 rounded-md bg-zinc-900 px-3 py-1 text-[11px] font-medium text-white shadow-2xs hover:bg-zinc-800 transition active:scale-95 disabled:opacity-50"
                                 >
-                                  <Check className="h-3.5 w-3.5" />
+                                  <Check className="h-3 w-3 text-emerald-400" />
                                   <span>{busyId === l.id ? 'Saving...' : 'Approve'}</span>
                                 </button>
                               </div>
@@ -2081,7 +2155,7 @@ export default function AdminDashboard({
 
                     {filteredLeaves.length === 0 && (
                       <tr>
-                        <td colSpan={7} className="p-12 text-center">
+                        <td colSpan={8} className="p-12 text-center">
                           <Calendar className="mx-auto h-8 w-8 text-slate-300" />
                           <p className="mt-2 text-sm font-semibold text-slate-600">No leave requests found</p>
                           <p className="text-xs text-slate-400">All applications have been processed.</p>
@@ -3928,53 +4002,44 @@ export default function AdminDashboard({
                 </div>
               </div>
             ) : (
-              /* Remark / Reject Input Form */
-              <>
-                <div className="mt-4">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                    Quick 1-Click Suggestions:
-                  </label>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {(activeAction.type === 'remark'
-                      ? [
-                          'Abhi mat lo, next week aage le lena.',
-                          'Pehle cabin me aakar milo.',
-                          'Is date pe staff shortage hai, reschedule karo.',
-                          'Project handover complete karo pehle.',
-                        ]
-                      : [
-                          'Critical client delivery scheduled on this date.',
-                          'Leave quota exhausted for this period.',
-                          'Too many team members already away.',
-                          'Short notice without handover.',
-                        ]
-                    ).map((chip) => (
-                      <button
-                        key={chip}
-                        type="button"
-                        onClick={() => setActionInput(chip)}
-                        className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
-                      >
-                        + {chip}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+              /* Clean Remark / Reject Form (No Suggestions) */
+              <div className="mt-4 space-y-3">
+                {activeAction.type === 'remark' && (() => {
+                  const targetLeave = allLeaves.find((x) => x.id === activeAction.id);
+                  const thread = parseLeaveNotes(targetLeave?.remarks);
+                  if (thread.length === 0) return null;
+                  return (
+                    <div className="max-h-48 overflow-y-auto space-y-2 rounded-xl border border-slate-200/90 bg-slate-50/60 p-3 [scrollbar-width:thin]">
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        Discussion History ({thread.length})
+                      </p>
+                      {thread.map((msg, i) => (
+                        <div key={i} className="rounded-lg border border-slate-200/70 bg-white p-2.5 text-xs shadow-2xs">
+                          <div className="flex items-center justify-between text-[10px] text-slate-500 font-medium">
+                            <span className="font-bold text-slate-800">{msg.sender}</span>
+                            {msg.at && <span>{formatAppliedAt(msg.at)}</span>}
+                          </div>
+                          <p className="mt-1 text-slate-700 whitespace-pre-wrap">{msg.text}</p>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
 
-                <div className="mt-3">
+                <div>
                   <textarea
                     rows={3}
                     value={actionInput}
                     onChange={(e) => setActionInput(e.target.value)}
                     placeholder={
                       activeAction.type === 'remark'
-                        ? 'Write message for employee...'
+                        ? 'Type your note or reply...'
                         : 'Specify rejection reason...'
                     }
-                    className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-900 outline-none focus:border-slate-900"
+                    className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-900 outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-300 transition"
                   />
                 </div>
-              </>
+              </div>
             )}
 
             {/* Footer Buttons */}

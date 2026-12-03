@@ -393,26 +393,52 @@ export async function sendLeaveRemarkAction(
     .eq('id', reviewerId)
     .single();
 
-    if (!reviewer || !['hr_mdo', 'boss', 'accounts'].includes(reviewer.role)) {
-    return { error: 'Only MDO or Boss can add remarks.' };
-  }
+  if (!reviewer) return { error: 'User not found.' };
 
-  // Update remarks column
-  const { data: leave, error } = await supabaseAdmin
+  // Fetch current leave to append to thread
+  const { data: leave, error: fetchErr } = await supabaseAdmin
     .from('leave_requests')
-    .update({ remarks: remark })
+    .select('id, user_id, remarks, created_at')
     .eq('id', leaveId)
-    .select('user_id')
     .single();
 
-  if (error) return { error: error.message };
+  if (fetchErr || !leave) return { error: 'Leave request not found.' };
 
-  // Send direct alert to employee mobile view
-  await supabaseAdmin.from('notifications').insert({
-    user_id: leave.user_id,
-    title: `💬 Office Se Message Aaya Hai (${reviewer.full_name})`,
-    message: `Aapki leave ke baare me: "${remark}"`,
+  // Parse existing remarks (handles both legacy plain text and JSON array)
+  let thread: Array<{ sender: string; role?: string; text: string; at: string }> = [];
+  if (leave.remarks) {
+    try {
+      const parsed = JSON.parse(leave.remarks);
+      if (Array.isArray(parsed)) thread = parsed;
+      else thread = [{ sender: 'Management', text: String(leave.remarks), at: leave.created_at || new Date().toISOString() }];
+    } catch {
+      thread = [{ sender: 'Management', text: String(leave.remarks), at: leave.created_at || new Date().toISOString() }];
+    }
+  }
+
+  // Append new message to conversation thread
+  thread.push({
+    sender: reviewer.full_name,
+    role: reviewer.role,
+    text: remark.trim(),
+    at: new Date().toISOString(),
   });
+
+  const { error: updateErr } = await supabaseAdmin
+    .from('leave_requests')
+    .update({ remarks: JSON.stringify(thread) })
+    .eq('id', leaveId);
+
+  if (updateErr) return { error: updateErr.message };
+
+  // Send notification to employee
+  if (leave.user_id !== reviewerId) {
+    await supabaseAdmin.from('notifications').insert({
+      user_id: leave.user_id,
+      title: `💬 New Note from ${reviewer.full_name}`,
+      message: `Aapki leave par naya message: "${remark.trim()}"`,
+    });
+  }
 
   revalidatePath('/dashboard');
   revalidatePath('/');
