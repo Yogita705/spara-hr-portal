@@ -1855,7 +1855,6 @@ export default function AdminDashboard({
                       <th className="px-3.5 py-2.5">Employee</th>
                       <th className="px-3.5 py-2.5">Leave Period</th>
                       <th className="px-3.5 py-2.5">Type &amp; Duration</th>
-                      <th className="px-3.5 py-2.5">Annual Quota</th>
                       <th className="px-3.5 py-2.5">Reason</th>
                       <th className="px-3.5 py-2.5">Notes</th>
                       <th className="px-3.5 py-2.5 text-center">Status</th>
@@ -1883,7 +1882,7 @@ export default function AdminDashboard({
                               onClick={() => setShowResolvedLeaves((v) => !v)}
                               className="cursor-pointer bg-slate-50/95 hover:bg-slate-100/80 transition select-none"
                             >
-                              <td colSpan={8} className="px-4 py-2">
+                              <td colSpan={7} className="px-4 py-2">
                                 <div className="flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-600">
                                   <span className="inline-flex items-center gap-1.5">
                                     <ChevronRight
@@ -1956,12 +1955,6 @@ export default function AdminDashboard({
                                 {l.start_time} → {l.end_time}
                               </div>
                             )}
-                          </td>
-
-                          {/* Col 4: Annual Quota */}
-                          <td className="px-4 py-3.5 whitespace-nowrap">
-                            <div className="font-bold text-emerald-700">{remaining} Days Left</div>
-                            <div className="text-[10px] text-slate-400 font-medium">Used: {used} of {totalQuota}</div>
                           </td>
 
                           {/* Col 5: Reason & Attachment */}
@@ -2155,7 +2148,7 @@ export default function AdminDashboard({
 
                     {filteredLeaves.length === 0 && (
                       <tr>
-                        <td colSpan={8} className="p-12 text-center">
+                        <td colSpan={7} className="p-12 text-center">
                           <Calendar className="mx-auto h-8 w-8 text-slate-300" />
                           <p className="mt-2 text-sm font-semibold text-slate-600">No leave requests found</p>
                           <p className="text-xs text-slate-400">All applications have been processed.</p>
