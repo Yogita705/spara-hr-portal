@@ -188,7 +188,23 @@ export default function AdminDashboard({
           targetUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/leave-attachments/${raw.replace(/^\/+/, '')}`;
         }
 
-        const isImage = targetUrl.startsWith('data:image/') || /\.(jpg|jpeg|png|webp|gif)($|\?)/i.test(targetUrl);
+        const isImage =
+          raw.startsWith('data:image/') ||
+          /\.(jpg|jpeg|png|webp|gif)($|\?)/i.test(raw);
+
+        // Convert base64 data URL to native Blob URL for 100% smooth, unblocked viewing
+        if (targetUrl.startsWith('data:')) {
+          try {
+            const [meta, b64Data] = targetUrl.split(',');
+            const mime = meta.match(/:(.*?);/)?.[1] || (isImage ? 'image/jpeg' : 'application/pdf');
+            const binary = atob(b64Data);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            const blob = new Blob([bytes], { type: mime });
+            targetUrl = URL.createObjectURL(blob);
+          } catch {}
+        }
+
         setPreviewAttachment({ url: targetUrl, isImage });
       } catch {
         alert('Unable to open attachment.');
@@ -4939,26 +4955,35 @@ const [previewAttachment, setPreviewAttachment] = useState<{ url: string; isImag
                   className="max-h-[70vh] w-auto max-w-full object-contain rounded-lg shadow-2xs"
                 />
               ) : (
-                <iframe
-                  src={previewAttachment.url}
-                  title="Attachment Document"
+                <object
+                  data={previewAttachment.url}
+                  type="application/pdf"
                   className="w-full h-[65vh] rounded-lg border border-slate-200 bg-white"
-                />
+                >
+                  <div className="flex flex-col items-center justify-center p-6 text-center space-y-2">
+                    <p className="text-xs text-slate-600">Document ready to open.</p>
+                    <button
+                      type="button"
+                      onClick={() => window.open(previewAttachment.url, '_blank')}
+                      className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 active:scale-95 transition"
+                    >
+                      Open PDF in New Window ↗
+                    </button>
+                  </div>
+                </object>
               )}
             </div>
             <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2.5 bg-white">
               <span className="text-[11px] text-slate-400 font-mono">
                 {previewAttachment.isImage ? 'Image Document' : 'Document File'}
               </span>
-              <a
-                href={previewAttachment.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                download="attachment"
-                className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+              <button
+                type="button"
+                onClick={() => window.open(previewAttachment.url, '_blank')}
+                className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 active:scale-95 transition"
               >
                 Open Full ↗
-              </a>
+              </button>
             </div>
           </div>
         </div>
