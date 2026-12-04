@@ -355,10 +355,24 @@ export default function MobileStaffView({
   };
 
   const statusBadge = (status: string) => {
-    const label = status.replaceAll('_', ' ').toUpperCase();
+    const labelMap: Record<string, string> = {
+      approved: 'Approved',
+      approved_for_accounts: 'At Accounts',
+      paid_settled: 'Settled',
+      issued_completed: 'Issued',
+      pending_boss: 'Boss Review',
+      waiting_guarantors: 'Guarantor Review',
+      pending_mdo: 'In Review',
+      rejected: 'Rejected',
+      rejected_by_boss: 'Declined',
+      rejected_by_mdo: 'Declined',
+      guarantor_rejected: 'Declined',
+    };
+    const label = labelMap[status] || 'Pending';
+
     if (['approved', 'approved_for_accounts', 'paid_settled', 'issued_completed'].includes(status)) {
       return (
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-emerald-700">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200/90 bg-emerald-50/80 px-2 py-0.5 text-[10px] font-semibold tracking-tight text-emerald-800">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
           {label}
         </span>
@@ -366,14 +380,14 @@ export default function MobileStaffView({
     }
     if (['rejected', 'rejected_by_boss', 'rejected_by_mdo', 'guarantor_rejected'].includes(status)) {
       return (
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-rose-500/20 bg-rose-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-rose-700">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-rose-200/90 bg-rose-50/80 px-2 py-0.5 text-[10px] font-semibold tracking-tight text-rose-700">
           <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
           {label}
         </span>
       );
     }
     return (
-      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-amber-700">
+      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-200/90 bg-amber-50/80 px-2 py-0.5 text-[10px] font-semibold tracking-tight text-amber-800">
         <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
         {label}
       </span>
@@ -382,34 +396,37 @@ export default function MobileStaffView({
 
   return (
     <div className="mx-auto flex h-[100dvh] w-full max-w-md flex-col overflow-hidden bg-[#F4F6F9] text-slate-900 antialiased">
-      {/* Slim Fixed App Header */}
-      <header className="shrink-0 border-b border-zinc-800/80 bg-[#090D16] px-4 py-3 text-white">
+      {/* Sleek Enterprise Mobile TopBar */}
+      <header className="shrink-0 border-b border-zinc-800/80 bg-[#090D16]/95 backdrop-blur-xl px-4 py-2.5 text-white">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 font-mono text-xs font-bold text-slate-950 shadow-[0_0_15px_rgba(52,211,153,0.25)]">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500 font-bold text-[11px] text-slate-950 shadow-sm">
               {currentUser.full_name?.slice(0, 2).toUpperCase()}
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                <p className="font-mono text-[10px] tracking-widest text-zinc-400 uppercase">
-                  SPARA // {currentUser.emp_code}
-                </p>
+                <span className="font-mono text-[10px] font-semibold tracking-wider text-emerald-400">
+                  {currentUser.emp_code}
+                </span>
+                <span className="text-zinc-600">·</span>
+                <span className="text-[10px] text-zinc-400 font-medium capitalize">
+                  {currentUser.role === 'staff' ? 'Employee Desk' : currentUser.role}
+                </span>
               </div>
-              <h1 className="truncate text-sm font-semibold tracking-tight text-white">
+              <h1 className="truncate text-xs font-semibold tracking-tight text-zinc-100">
                 {currentUser.full_name}
               </h1>
             </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
-          <button
+            <button
               type="button"
               onClick={() => {
                 setLang(lang === 'hi' ? 'en' : 'hi');
                 setReasonCategory('');
               }}
-              className="rounded-lg border border-zinc-800 bg-zinc-900/90 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-zinc-300 transition active:scale-95"
+              className="h-8 rounded-lg border border-zinc-800 bg-zinc-900/80 px-2 font-mono text-[11px] font-semibold text-zinc-300 transition active:scale-95"
             >
               {lang === 'hi' ? 'EN' : 'हिं'}
             </button>
@@ -419,23 +436,21 @@ export default function MobileStaffView({
                 setActiveTab('alerts');
                 if (unreadCount > 0) await markNotificationsReadAction(currentUser.id);
               }}
-              className="relative rounded-lg border border-zinc-800 bg-zinc-900/90 p-2 text-zinc-300 transition active:scale-95"
+              className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900/80 text-zinc-300 transition active:scale-95"
               aria-label="Notifications"
             >
-              <Bell className="h-4 w-4" />
+              <Bell className="h-3.5 w-3.5" />
               {unreadCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 font-mono text-[9px] font-bold text-white ring-2 ring-[#090D16]">
-                  {unreadCount}
-                </span>
+                <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-[#090D16]" />
               )}
             </button>
 
             <button
               onClick={() => logoutAction()}
-              className="rounded-lg border border-zinc-800 bg-zinc-900/90 p-2 text-zinc-400 transition hover:text-rose-400 active:scale-95"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900/80 text-zinc-400 transition hover:text-rose-400 active:scale-95"
               title="Logout"
             >
-              <LogOut className="h-4 w-4" />
+              <LogOut className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
@@ -486,20 +501,23 @@ export default function MobileStaffView({
 
         {/* TEAM LEAVE APPROVAL BANNER (FOR REPORTING MANAGERS / SENIORS) */}
         {teamLeaveRequests.length > 0 && (
-          <div className="rounded-2xl border-2 border-sky-400 bg-sky-50 p-4 shadow-sm">
-            <div className="mb-2 flex items-center gap-2 font-bold text-sky-950">
-              <Calendar className="h-5 w-5 text-sky-700" /> Team Leave Approval ({teamLeaveRequests.length})
+          <div className="rounded-xl border border-sky-200/90 bg-white p-3.5 shadow-2xs">
+            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
+              <div className="flex items-center gap-1.5 text-xs font-bold tracking-tight text-slate-900">
+                <Calendar className="h-3.5 w-3.5 text-sky-600" />
+                <span>Team Approval Required</span>
+              </div>
+              <span className="rounded-full bg-sky-50 px-2 py-0.5 font-mono text-[10px] font-bold text-sky-700">
+                {teamLeaveRequests.length}
+              </span>
             </div>
             {teamLeaveRequests.map((tl) => {
               const app = Array.isArray(tl.applicant) ? tl.applicant[0] : tl.applicant;
               return (
-                <div key={tl.id} className="mt-2 rounded-xl bg-white p-3 shadow-sm space-y-2">
-                  <p className="text-xs text-slate-800 leading-relaxed">
-                    <strong>{app?.full_name}</strong> ({app?.emp_code}) applied for{' '}
-                    <strong>{formatLeaveDuration(tl)}</strong> leave on{' '}
-                    <strong>{formatDate(tl.start_date)}</strong>
-                    {tl.end_date && tl.end_date !== tl.start_date ? ` → ${formatDate(tl.end_date)}` : ''}.
-                    {tl.reason ? ` Reason: ${tl.reason}` : ''}
+                <div key={tl.id} className="rounded-lg bg-slate-50/70 p-2.5 border border-slate-200/70 space-y-2">
+                  <p className="text-xs text-slate-800 leading-snug">
+                    <strong className="text-slate-950">{app?.full_name}</strong> ({app?.emp_code}) · {formatLeaveDuration(tl)} on {formatDate(tl.start_date)}
+                    {tl.reason ? ` — ${tl.reason}` : ''}
                   </p>
                   <div className="flex gap-2">
                     <button
@@ -511,9 +529,9 @@ export default function MobileStaffView({
                         setMessage(res.error ? { type: 'err', text: res.error } : { type: 'ok', text: `Forwarded ${app?.full_name}'s leave to MDO!` });
                         router.refresh();
                       }}
-                      className="flex-1 rounded-xl bg-emerald-600 py-2 text-xs font-bold text-white disabled:opacity-50"
+                      className="flex-1 rounded-lg bg-emerald-600 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-700 active:scale-95 disabled:opacity-50"
                     >
-                      Yes · Forward to MDO
+                      Endorse · Send to MDO
                     </button>
                     <button
                       disabled={busy}
@@ -524,9 +542,9 @@ export default function MobileStaffView({
                         setMessage(res.error ? { type: 'err', text: res.error } : { type: 'ok', text: `Rejected ${app?.full_name}'s leave.` });
                         router.refresh();
                       }}
-                      className="flex-1 rounded-xl bg-rose-600 py-2 text-xs font-bold text-white disabled:opacity-50"
+                      className="flex-1 rounded-lg border border-rose-200 bg-rose-50/80 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 active:scale-95 disabled:opacity-50"
                     >
-                      No · Reject
+                      Decline
                     </button>
                   </div>
                 </div>
@@ -537,28 +555,34 @@ export default function MobileStaffView({
 
         {/* GUARANTOR PERMISSION BANNER */}
         {guarantorRequests.length > 0 && (
-          <div className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 shadow-sm">
-            <div className="mb-2 flex items-center gap-2 font-bold text-amber-900">
-              <ShieldCheck className="h-5 w-5" /> Guarantor Permission Needed
+          <div className="rounded-xl border border-amber-200/90 bg-white p-3.5 shadow-2xs">
+            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
+              <div className="flex items-center gap-1.5 text-xs font-bold tracking-tight text-slate-900">
+                <ShieldCheck className="h-3.5 w-3.5 text-amber-600" />
+                <span>Guarantor Consent Request</span>
+              </div>
+              <span className="rounded-full bg-amber-50 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-700">
+                {guarantorRequests.length}
+              </span>
             </div>
             {guarantorRequests.map((gr) => {
               const adv = Array.isArray(gr.advance) ? gr.advance[0] : gr.advance;
               const app = Array.isArray(adv?.applicant) ? adv.applicant[0] : adv?.applicant;
               return (
-                <div key={gr.id} className="mt-2 rounded-xl bg-white p-3 shadow-sm">
-                  <p className="text-sm text-slate-800">
-                    <strong>{app?.full_name}</strong> wants ₹{adv?.amount} advance and asked you to be Guarantor.
+                <div key={gr.id} className="rounded-lg bg-slate-50/70 p-2.5 border border-slate-200/70 space-y-2">
+                  <p className="text-xs text-slate-800 leading-snug">
+                    <strong className="text-slate-950">{app?.full_name}</strong> requested ₹{Number(adv?.amount).toLocaleString('en-IN')} advance and nominated you as Guarantor.
                   </p>
-                  <div className="mt-2.5 flex gap-2">
+                  <div className="flex gap-2">
                     <button
                       onClick={() => respondGuarantorAction(gr.advance_id, currentUser.id, true)}
-                      className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white"
+                      className="flex-1 rounded-lg bg-emerald-600 py-1.5 text-xs font-semibold text-white shadow-2xs active:scale-95"
                     >
-                      Accept
+                      Accept Consent
                     </button>
                     <button
                       onClick={() => respondGuarantorAction(gr.advance_id, currentUser.id, false)}
-                      className="flex-1 rounded-xl bg-rose-600 py-2.5 text-sm font-bold text-white"
+                      className="flex-1 rounded-lg border border-rose-200 bg-rose-50/80 py-1.5 text-xs font-semibold text-rose-700 active:scale-95"
                     >
                       Decline
                     </button>
@@ -572,74 +596,81 @@ export default function MobileStaffView({
         {/* HOME */}
         {activeTab === 'home' && (
           <>
-            {/* Compact Quota Strip */}
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 shadow-2xs">
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
-                <span className="truncate font-mono text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
-                  {t('बची छुट्टी', 'Leaves Left')}
+            {/* Apple Wallet-Grade Quota Card */}
+            <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  {t('वार्षिक अवकाश कोटा', 'Annual Leave Balance')}
+                </span>
+                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                  {remainingLeaves > 0 ? t('उपलब्ध', 'Available') : t('समाप्त', 'Exhausted')}
                 </span>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <span className="font-mono text-sm font-bold text-slate-900">
-                  {remainingLeaves}
-                  <span className="text-[11px] font-normal text-slate-400">/{currentUser.annual_leave_quota}d</span>
-                </span>
-                <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-slate-500">
-                  USED {currentUser.leaves_used}d
-                </span>
+              <div className="mt-2.5 grid grid-cols-3 divide-x divide-slate-100 text-center">
+                <div>
+                  <div className="font-mono text-base font-bold text-emerald-700">{remainingLeaves}d</div>
+                  <div className="text-[10px] text-slate-400 font-medium">{t('बचे हुए', 'Remaining')}</div>
+                </div>
+                <div>
+                  <div className="font-mono text-base font-bold text-slate-900">{currentUser.leaves_used}d</div>
+                  <div className="text-[10px] text-slate-400 font-medium">{t('इस्तेमाल', 'Used')}</div>
+                </div>
+                <div>
+                  <div className="font-mono text-base font-bold text-slate-700">{currentUser.annual_leave_quota}d</div>
+                  <div className="text-[10px] text-slate-400 font-medium">{t('कुल कोटा', 'Quota')}</div>
+                </div>
               </div>
             </div>
 
-            {/* Action Launchpad */}
-            <div className="grid grid-cols-3 gap-3">
+            {/* Action Launchpad: Linear Tile Grid */}
+            <div className="grid grid-cols-3 gap-2.5">
               <button
                 onClick={() => setActiveTab('leave')}
-                className="flex flex-col items-start justify-between rounded-2xl border border-slate-200/80 bg-white p-3.5 text-left shadow-2xs transition hover:border-slate-300 active:scale-[0.98]"
+                className="group flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-3 text-left shadow-2xs transition hover:border-slate-300 active:scale-95"
               >
-                <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl border border-sky-100 bg-sky-50 text-sky-600">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-50 text-sky-600 transition group-hover:scale-105">
                   <Calendar className="h-4 w-4" />
                 </div>
-                <div>
-                  <span className="block text-xs font-bold text-slate-900 leading-snug">
-                    {t('छुट्टी मांगें', 'Leave')}
+                <div className="mt-2">
+                  <span className="block text-xs font-bold text-slate-900 leading-tight">
+                    {t('छुट्टी', 'Leave')}
                   </span>
-                  <span className="font-mono text-[10px] text-slate-400">
-                    {t('अनुमति', 'Time-off')}
+                  <span className="text-[10px] text-slate-400 font-medium">
+                    {t('टाइम-ऑफ', 'Apply')}
                   </span>
                 </div>
               </button>
 
               <button
                 onClick={() => setActiveTab('advance')}
-                className="flex flex-col items-start justify-between rounded-2xl border border-slate-200/80 bg-white p-3.5 text-left shadow-2xs transition hover:border-slate-300 active:scale-[0.98]"
+                className="group flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-3 text-left shadow-2xs transition hover:border-slate-300 active:scale-95"
               >
-                <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-100 bg-emerald-50 text-emerald-600">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 transition group-hover:scale-105">
                   <IndianRupee className="h-4 w-4" />
                 </div>
-                <div>
-                  <span className="block text-xs font-bold text-slate-900 leading-snug">
-                    {t('एडवांस पैसा', 'Advance')}
+                <div className="mt-2">
+                  <span className="block text-xs font-bold text-slate-900 leading-tight">
+                    {t('एडवांस', 'Advance')}
                   </span>
-                  <span className="font-mono text-[10px] text-slate-400">
-                    {t('EMI लोन', 'Payout')}
+                  <span className="text-[10px] text-slate-400 font-medium">
+                    {t('पे-आउट', 'Salary EMI')}
                   </span>
                 </div>
               </button>
 
               <button
                 onClick={() => setActiveTab('store')}
-                className="flex flex-col items-start justify-between rounded-2xl border border-slate-200/80 bg-white p-3.5 text-left shadow-2xs transition hover:border-slate-300 active:scale-[0.98]"
+                className="group flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-3 text-left shadow-2xs transition hover:border-slate-300 active:scale-95"
               >
-                <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl border border-purple-100 bg-purple-50 text-purple-600">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-50 text-purple-600 transition group-hover:scale-105">
                   <Package className="h-4 w-4" />
                 </div>
-                <div>
-                  <span className="block text-xs font-bold text-slate-900 leading-snug">
-                    {t('सामान / वर्दी', 'Store')}
+                <div className="mt-2">
+                  <span className="block text-xs font-bold text-slate-900 leading-tight">
+                    {t('स्टोर', 'Store')}
                   </span>
-                  <span className="font-mono text-[10px] text-slate-400">
-                    {t('सप्लाई / IT', 'Indent')}
+                  <span className="text-[10px] text-slate-400 font-medium">
+                    {t('सप्लाई / IT', 'Supplies')}
                   </span>
                 </div>
               </button>
@@ -1303,11 +1334,11 @@ export default function MobileStaffView({
         )}
       </div>
 
-      {/* Pinned Bottom Navigation Dock (Always 100% Visible) */}
-      <nav className="shrink-0 border-t border-slate-200/80 bg-white/95 px-2.5 py-1.5 backdrop-blur-xl">
+      {/* Pinned Bottom Navigation Dock (Enterprise Frosted Touch Bar) */}
+      <nav className="shrink-0 border-t border-slate-200/90 bg-white/95 backdrop-blur-2xl px-2 py-1 shadow-[0_-4px_24px_rgba(15,23,42,0.06)]">
         <div className="grid grid-cols-5 gap-1">
           {[
-            { id: 'home', icon: Home, label: t('होम', 'Home') },
+            { id: 'home', icon: Home, label: t('होम', 'Desk') },
             { id: 'leave', icon: Calendar, label: t('छुट्टी', 'Leave') },
             { id: 'advance', icon: IndianRupee, label: t('एडवांस', 'Advance') },
             { id: 'store', icon: Package, label: t('स्टोर', 'Store') },
@@ -1325,14 +1356,19 @@ export default function MobileStaffView({
                     await markNotificationsReadAction(currentUser.id);
                   }
                 }}
-                className={`relative flex flex-col items-center justify-center rounded-xl py-1.5 transition active:scale-95 ${
-                  active ? 'bg-[#090D16] text-white' : 'text-slate-500 hover:text-slate-900'
+                className={`relative flex flex-col items-center justify-center rounded-lg py-1.5 transition active:scale-90 ${
+                  active
+                    ? 'bg-slate-900 font-semibold text-white shadow-xs'
+                    : 'text-slate-500 hover:text-slate-900'
                 }`}
               >
                 <Icon className="h-4 w-4" />
-                <span className="mt-0.5 text-[10px] font-semibold">{nav.label}</span>
+                <span className="mt-0.5 text-[9.5px] tracking-tight">{nav.label}</span>
                 {nav.badge ? (
-                  <span className="absolute right-2.5 top-1 h-2 w-2 rounded-full bg-rose-500" />
+                  <span className="absolute top-1 right-2.5 flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                  </span>
                 ) : null}
               </button>
             );
