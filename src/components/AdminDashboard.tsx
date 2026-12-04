@@ -1404,11 +1404,102 @@ const [previewAttachment, setPreviewAttachment] = useState<{ url: string; isImag
 
                 {/* Unified Switchable Queue Panel (Leave Requests, Store, Advances) */}
                 <section className="flex flex-col rounded-xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs">
-                  {/* Clean Module Grid Header */}
-                  <div className="border-b border-slate-200/80 bg-slate-50/70 p-2 sm:p-2.5 space-y-2">
+                  {/* DESKTOP HEADER (Single Sleek Toolbar with Inline Tabs) */}
+                  <div className="hidden sm:flex items-center justify-between border-b border-slate-200 bg-slate-50/70 px-3.5 py-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-2">
+                        Queue:
+                      </span>
+
+                      {canSeeLeaves && (
+                        <button
+                          type="button"
+                          onClick={() => setQueueFilter('leave')}
+                          className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                            queueFilter === 'leave'
+                              ? 'bg-slate-900 text-white shadow-xs'
+                              : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
+                          }`}
+                        >
+                          <Calendar className="h-3.5 w-3.5" />
+                          <span>Leave Requests</span>
+                          <span
+                            className={`rounded-md px-1.5 py-0.2 font-mono text-[10px] font-bold tabular-nums ${
+                              queueFilter === 'leave' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
+                            }`}
+                          >
+                            {queueLeaves.length}
+                          </span>
+                        </button>
+                      )}
+
+                      {canSeeStore && (
+                        <button
+                          type="button"
+                          onClick={() => setQueueFilter('store')}
+                          className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                            queueFilter === 'store'
+                              ? 'bg-slate-900 text-white shadow-xs'
+                              : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
+                          }`}
+                        >
+                          <Package className="h-3.5 w-3.5" />
+                          <span>Store &amp; Repairs</span>
+                          <span
+                            className={`rounded-md px-1.5 py-0.2 font-mono text-[10px] font-bold tabular-nums ${
+                              queueFilter === 'store' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
+                            }`}
+                          >
+                            {queueStore.length}
+                          </span>
+                        </button>
+                      )}
+
+                      {canSeeAdvances && (
+                        <button
+                          type="button"
+                          onClick={() => setQueueFilter('advance')}
+                          className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                            queueFilter === 'advance'
+                              ? 'bg-slate-900 text-white shadow-xs'
+                              : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
+                          }`}
+                        >
+                          <IndianRupee className="h-3.5 w-3.5" />
+                          <span>Salary Advances</span>
+                          <span
+                            className={`rounded-md px-1.5 py-0.2 font-mono text-[10px] font-bold tabular-nums ${
+                              queueFilter === 'advance' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
+                            }`}
+                          >
+                            {queueAdvances.length}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTab(
+                          queueFilter === 'leave'
+                            ? 'leaves'
+                            : queueFilter === 'store'
+                            ? 'store'
+                            : 'advances'
+                        )
+                      }
+                      className="text-xs font-semibold text-slate-500 hover:text-slate-900 transition"
+                    >
+                      View all in module →
+                    </button>
+                  </div>
+
+                  {/* MOBILE HEADER (Clean 3-Button Card Grid) */}
+                  <div className="sm:hidden border-b border-slate-200 bg-slate-50/70 p-2 space-y-1.5">
                     <div className="flex items-center justify-between px-1">
-                      <span className="font-mono text-[10px] font-bold tracking-wider text-slate-500 uppercase">
-                        Action Required
+                      <span className="font-mono text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                        Action Queue
                       </span>
                       <button
                         type="button"
@@ -1421,28 +1512,27 @@ const [previewAttachment, setPreviewAttachment] = useState<{ url: string; isImag
                               : 'advances'
                           )
                         }
-                        className="text-[11px] font-semibold text-slate-600 hover:text-slate-950 transition active:scale-95"
+                        className="text-[11px] font-semibold text-slate-600 hover:text-slate-950 transition"
                       >
-                        View all in module →
+                        View all →
                       </button>
                     </div>
 
-                    {/* 3-Column Structured Module Cards */}
                     <div className="grid grid-cols-3 gap-1.5">
                       {canSeeLeaves && (
                         <button
                           type="button"
                           onClick={() => setQueueFilter('leave')}
-                          className={`flex flex-col items-center sm:items-start justify-between rounded-lg p-2 text-left transition ${
+                          className={`flex flex-col items-center justify-between rounded-lg p-2 text-center transition ${
                             queueFilter === 'leave'
                               ? 'bg-slate-900 text-white shadow-xs'
                               : 'bg-white border border-slate-200/80 text-slate-700 hover:border-slate-300'
                           }`}
                         >
-                          <span className={`text-[10.5px] sm:text-[11px] font-medium leading-tight line-clamp-1 ${queueFilter === 'leave' ? 'text-slate-300' : 'text-slate-500'}`}>
-                            Leave Requests
+                          <span className={`text-[10px] font-medium leading-tight truncate w-full ${queueFilter === 'leave' ? 'text-slate-300' : 'text-slate-500'}`}>
+                            Leaves
                           </span>
-                          <span className={`mt-1 font-mono text-base font-bold tabular-nums ${queueFilter === 'leave' ? 'text-white' : 'text-slate-950'}`}>
+                          <span className={`mt-0.5 font-mono text-sm font-bold ${queueFilter === 'leave' ? 'text-white' : 'text-slate-950'}`}>
                             {queueLeaves.length}
                           </span>
                         </button>
@@ -1452,16 +1542,16 @@ const [previewAttachment, setPreviewAttachment] = useState<{ url: string; isImag
                         <button
                           type="button"
                           onClick={() => setQueueFilter('store')}
-                          className={`flex flex-col items-center sm:items-start justify-between rounded-lg p-2 text-left transition ${
+                          className={`flex flex-col items-center justify-between rounded-lg p-2 text-center transition ${
                             queueFilter === 'store'
                               ? 'bg-slate-900 text-white shadow-xs'
                               : 'bg-white border border-slate-200/80 text-slate-700 hover:border-slate-300'
                           }`}
                         >
-                          <span className={`text-[10.5px] sm:text-[11px] font-medium leading-tight line-clamp-1 ${queueFilter === 'store' ? 'text-slate-300' : 'text-slate-500'}`}>
-                            Store &amp; Repairs
+                          <span className={`text-[10px] font-medium leading-tight truncate w-full ${queueFilter === 'store' ? 'text-slate-300' : 'text-slate-500'}`}>
+                            Store
                           </span>
-                          <span className={`mt-1 font-mono text-base font-bold tabular-nums ${queueFilter === 'store' ? 'text-white' : 'text-slate-950'}`}>
+                          <span className={`mt-0.5 font-mono text-sm font-bold ${queueFilter === 'store' ? 'text-white' : 'text-slate-950'}`}>
                             {queueStore.length}
                           </span>
                         </button>
@@ -1471,16 +1561,16 @@ const [previewAttachment, setPreviewAttachment] = useState<{ url: string; isImag
                         <button
                           type="button"
                           onClick={() => setQueueFilter('advance')}
-                          className={`flex flex-col items-center sm:items-start justify-between rounded-lg p-2 text-left transition ${
+                          className={`flex flex-col items-center justify-between rounded-lg p-2 text-center transition ${
                             queueFilter === 'advance'
                               ? 'bg-slate-900 text-white shadow-xs'
                               : 'bg-white border border-slate-200/80 text-slate-700 hover:border-slate-300'
                           }`}
                         >
-                          <span className={`text-[10.5px] sm:text-[11px] font-medium leading-tight line-clamp-1 ${queueFilter === 'advance' ? 'text-slate-300' : 'text-slate-500'}`}>
-                            Salary Advances
+                          <span className={`text-[10px] font-medium leading-tight truncate w-full ${queueFilter === 'advance' ? 'text-slate-300' : 'text-slate-500'}`}>
+                            Advances
                           </span>
-                          <span className={`mt-1 font-mono text-base font-bold tabular-nums ${queueFilter === 'advance' ? 'text-white' : 'text-slate-950'}`}>
+                          <span className={`mt-0.5 font-mono text-sm font-bold ${queueFilter === 'advance' ? 'text-white' : 'text-slate-950'}`}>
                             {queueAdvances.length}
                           </span>
                         </button>
