@@ -13,7 +13,7 @@ import {
   createStoreRequestAction,
   markNotificationsReadAction,
   managerReviewLeaveAction,
-  undoManagerLeaveReviewAction,
+  managerRevokeAndRejectLeaveAction,
 } from '@/app/actions/hr-actions';
 import { logoutAction } from '@/app/actions/auth-actions';
 
@@ -483,7 +483,7 @@ export default function MobileStaffView({
           </div>
         )}
 
-        {/* TEAM LEAVE APPROVAL & DECISION HISTORY BANNER (FOR SENIORS) */}
+        {/* TEAM LEAVE APPROVAL & DECISIONS BANNER */}
         {teamLeaveRequests.length > 0 && (() => {
           const pendingTeamRequests = teamLeaveRequests.filter((tl) => tl.manager_status === 'pending' || !tl.manager_status);
           const reviewedTeamRequests = teamLeaveRequests.filter((tl) => tl.manager_status && tl.manager_status !== 'pending');
@@ -496,7 +496,7 @@ export default function MobileStaffView({
                   <span>{t('टीम अप्रूवल डेस्क', 'Team Approval Desk')}</span>
                 </div>
                 
-                {/* Pending vs Reviewed Tab Switcher */}
+                {/* Pending vs Decisions Tabs */}
                 <div className="flex rounded-lg border border-sky-200 bg-white p-0.5 text-[10px] font-semibold">
                   <button
                     type="button"
@@ -519,7 +519,7 @@ export default function MobileStaffView({
                 </div>
               </div>
 
-              {/* 1. PENDING REQUESTS */}
+              {/* TAB 1: PENDING REQUESTS */}
               {teamApprovalTab === 'pending' && (
                 <div className="space-y-2">
                   {pendingTeamRequests.length === 0 ? (
@@ -573,7 +573,7 @@ export default function MobileStaffView({
                 </div>
               )}
 
-              {/* 2. DECISIONS HISTORY & UNDO */}
+              {/* TAB 2: DECISIONS & UNDO / REJECT BUTTON */}
               {teamApprovalTab === 'reviewed' && (
                 <div className="space-y-2">
                   {reviewedTeamRequests.length === 0 ? (
@@ -583,48 +583,56 @@ export default function MobileStaffView({
                   ) : (
                     reviewedTeamRequests.map((tl) => {
                       const app = Array.isArray(tl.applicant) ? tl.applicant[0] : tl.applicant;
-                      const canUndo = tl.status === 'pending' || (tl.status === 'rejected' && tl.reviewed_by === currentUser.id);
+                      const isApproved = tl.manager_status === 'approved';
 
                       return (
-                        <div key={tl.id} className="rounded-xl bg-white p-3 shadow-xs space-y-1.5">
+                        <div key={tl.id} className="rounded-xl bg-white p-3 shadow-xs space-y-2">
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <p className="text-xs font-bold text-slate-900">{app?.full_name} <span className="font-mono text-[10px] text-slate-400">({app?.emp_code})</span></p>
+                              <p className="text-xs font-bold text-slate-900">
+                                {app?.full_name} <span className="font-mono text-[10px] text-slate-400">({app?.emp_code})</span>
+                              </p>
                               <p className="font-mono text-[10px] text-slate-500">
                                 {formatDate(tl.start_date)} · {formatLeaveDuration(tl)}
                               </p>
                             </div>
                             <span className={`rounded-md px-1.5 py-0.5 font-mono text-[9px] font-bold ${
-                              tl.manager_status === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                              isApproved ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
                             }`}>
-                              {tl.manager_status === 'approved' ? '✓ SENT TO MDO' : '✕ DECLINED'}
+                              {isApproved ? '✓ APPROVED' : '✕ DECLINED'}
                             </span>
                           </div>
 
-                          <div className="flex items-center justify-between border-t border-slate-100 pt-2 text-[11px]">
-                            {canUndo ? (
+                          {tl.remarks && (
+                            <p className="rounded-lg bg-slate-50 p-1.5 text-[10px] text-slate-600">
+                              💬 {tl.remarks}
+                            </p>
+                          )}
+
+                          <div className="flex items-center justify-between border-t border-slate-100 pt-2">
+                            {isApproved ? (
                               <button
                                 disabled={busy}
                                 onClick={async () => {
-                                  const reason = window.prompt(t('Undo karne ki wajah likhein (Optional):', 'Reason for undoing decision (Optional):'));
-                                  if (reason !== null) {
+                                  const reason = window.prompt(t('Leave ko reject karne ki wajah / note likhein:', 'Reason to reject this leave:'));
+                                  if (reason && reason.trim()) {
                                     setBusy(true);
-                                    const res = await undoManagerLeaveReviewAction(tl.id, currentUser.id, reason);
+                                    const res = await managerRevokeAndRejectLeaveAction(tl.id, currentUser.id, reason.trim());
                                     setBusy(false);
                                     if (res.error) setMessage({ type: 'err', text: res.error });
                                     else {
-                                      setMessage({ type: 'ok', text: t('फैसला वापस ले लिया गया! Request दोबारा पेंडिंग है।', 'Decision undone! Request is pending again.') });
+                                      setMessage({ type: 'ok', text: t('Approval wapas lekar leave Reject kar di gayi!', 'Leave approval cancelled & rejected!') });
                                       router.refresh();
                                     }
                                   }
                                 }}
-                                className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 font-bold text-amber-800 shadow-2xs transition active:scale-95 disabled:opacity-50"
+                                className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-800 shadow-2xs transition active:scale-95 disabled:opacity-50"
                               >
-                                ↩ {t('Undo / वापस लें', 'Undo Decision')}
+                                ❌ {t('Undo & Reject With Note', 'Undo & Reject With Note')}
                               </button>
                             ) : (
-                              <span className="font-mono text-[10px] text-slate-400">
-                                🔒 {t('Management finalize kar chuki hai (Locked)', 'Finalized by MDO (Locked)')}
+                              <span className="font-mono text-[10px] text-rose-600 font-semibold">
+                                {t('यह अर्ज़ी अस्वीकार (Rejected) है', 'Declined by Senior')}
                               </span>
                             )}
                             <span className="font-mono text-[9px] text-slate-400">

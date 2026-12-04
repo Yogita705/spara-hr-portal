@@ -49,9 +49,8 @@ export default async function HomePage() {
         .from('leave_requests')
         .select('*, applicant:employees!leave_requests_user_id_fkey(full_name, emp_code, department)')
         .eq('manager_id', userId)
-        .eq('manager_status', 'pending')
-        .eq('status', 'pending')
-        .order('created_at', { ascending: false }),
+        .order('created_at', { ascending: false })
+        .limit(40),
     ]);
 
   const empNameMap = new Map((allEmpNames || []).map((e) => [e.id, e.full_name]));

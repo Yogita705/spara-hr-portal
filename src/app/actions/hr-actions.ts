@@ -606,3 +606,73 @@ export async function undoManagerLeaveReviewAction(
   revalidatePath('/dashboard');
   return { success: true };
 }
+export async function managerRevokeAndRejectLeaveAction(
+  leaveId: string,
+  managerId: string,
+  rejectReason: string
+) {
+  if (!rejectReason?.trim()) {
+    return { error: 'Reject karne ki wajah (Note) likhna zaroori hai.' };
+  }
+
+  const { data: manager } = await supabaseAdmin
+    .from('employees')
+    .select('full_name')
+    .eq('id', managerId)
+    .single();
+
+  // 1. Leave check karein
+  const { data: leave } = await supabaseAdmin
+    .from('leave_requests')
+    .select('id, status, manager_status, user_id, days_count, start_date')
+    .eq('id', leaveId)
+    .eq('manager_id', managerId)
+    .single();
+
+  if (!leave) {
+    return { error: 'Leave request nahi mili ya aap authorized nahi hain.' };
+  }
+
+  // 2. Agar quota kat chuka tha (final approved tha), toh quota wapas refund karein
+  if (leave.status === 'approved') {
+    const { data: emp } = await supabaseAdmin
+      .from('employees')
+      .select('leaves_used')
+      .eq('id', leave.user_id)
+      .single();
+
+    if (emp) {
+      const newUsed = Math.max(0, Number(emp.leaves_used || 0) - Number(leave.days_count || 1));
+      await supabaseAdmin
+        .from('employees')
+        .update({ leaves_used: newUsed })
+        .eq('id', leave.user_id);
+    }
+  }
+
+  // 3. Status ko Rejected karein aur Senior ka Note daalein
+  const { error: updateErr } = await supabaseAdmin
+    .from('leave_requests')
+    .update({
+      manager_status: 'rejected',
+      status: 'rejected',
+      reviewed_by: managerId,
+      reviewed_at: new Date().toISOString(),
+      manager_reviewed_at: new Date().toISOString(),
+      remarks: `[Senior Ne Approval Wapas Liya]: ${rejectReason.trim()}`,
+    })
+    .eq('id', leaveId);
+
+  if (updateErr) return { error: updateErr.message };
+
+  // 4. Employee ko alert bhejein
+  await supabaseAdmin.from('notifications').insert({
+    user_id: leave.user_id,
+    title: '❌ Leave Approval Cancelled & Rejected',
+    message: `${manager?.full_name || 'Senior'} ne aapki ${leave.start_date} ki leave approval wapas lekar use Reject kar diya hai. Wajah: "${rejectReason.trim()}".`,
+  });
+
+  revalidatePath('/');
+  revalidatePath('/dashboard');
+  return { success: true };
+}
