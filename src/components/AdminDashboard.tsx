@@ -2341,8 +2341,8 @@ export default function AdminDashboard({
                                     );
                                   })()}
                                 {l.status === 'pending' && l.manager_status === 'pending' ? (
-                                  <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 ring-1 ring-amber-200/60">
-                                    Awaiting {staffDirectory.find((s) => s.id === l.manager_id)?.full_name?.split(' ')[0] || 'Mgr'}
+                                  <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-medium text-amber-700 ring-1 ring-amber-200/60">
+                                    Awaiting {staffDirectory.find((s) => s.id === l.manager_id)?.full_name || 'Manager'}
                                   </span>
                                 ) : l.status === 'pending' && l.applicant?.specific_approver_id && l.applicant?.specific_approver_id !== currentUser.id ? (
                                   <span className="inline-flex items-center rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-medium text-purple-700 ring-1 ring-purple-200/60">
