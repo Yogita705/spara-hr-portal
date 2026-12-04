@@ -1972,42 +1972,44 @@ const [previewAttachment, setPreviewAttachment] = useState<{ url: string; isImag
                             </button>
                           </div>
 
-                          {/* Reason */}
+                          {/* Reason: Inline on the same line */}
                           {l.reason && (
-                            <div className="rounded-lg bg-slate-50/80 p-2.5 border border-slate-200/60">
-                              <span className="block font-mono text-[9px] font-semibold uppercase tracking-wider text-slate-400 mb-0.5">
-                                Reason
-                              </span>
-                              <p className="text-slate-800 whitespace-pre-wrap break-words leading-relaxed font-medium">
-                                {formatReason(l.reason)}
-                              </p>
+                            <div className="rounded-lg bg-slate-50 px-2.5 py-2 border border-slate-200/70 text-xs leading-snug">
+                              <span className="font-bold text-slate-700">Reason: </span>
+                              <span className="font-medium text-slate-900">{formatReason(l.reason)}</span>
+                            </div>
+                          )}
+
+                          {/* Senior OK & Document Side-by-Side */}
+                          {(l.manager_status === 'approved' || l.attachment_url) && (
+                            <div className={`grid ${l.manager_status === 'approved' && l.attachment_url ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
+                              {l.manager_status === 'approved' && (
+                                <div className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/90 px-2.5 py-2 text-[11px] min-w-0">
+                                  <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-[8px] font-black text-white">✓</span>
+                                  <span className="font-semibold text-emerald-950 truncate">
+                                    Senior OK: {staffDirectory.find((s) => s.id === l.manager_id)?.full_name || 'Manager'}
+                                  </span>
+                                </div>
+                              )}
+
+                              {l.attachment_url && (
+                                <button
+                                  type="button"
+                                  onClick={() => openLeaveAttachment(l.id, l.attachment_url)}
+                                  className="flex items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-2 text-[11px] font-semibold text-indigo-900 hover:bg-indigo-100 active:scale-95 transition shadow-2xs min-w-0"
+                                >
+                                  <FileText className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                                  <span className="truncate">View File ↗</span>
+                                </button>
+                              )}
                             </div>
                           )}
 
                           {/* Discussion Note if present */}
                           {l.remarks && (
-                            <div className="rounded-lg bg-amber-50/80 p-2 border border-amber-200/60">
-                              <span className="block font-mono text-[9px] font-semibold uppercase tracking-wider text-amber-800 mb-0.5">
-                                Note
-                              </span>
-                              <p className="text-[11px] font-medium text-amber-950">
-                                {l.remarks}
-                              </p>
-                            </div>
-                          )}
-
-                          {/* Senior Endorsement */}
-                          {l.manager_status === 'approved' && (
-                            <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50/80 px-2.5 py-1.5 text-xs">
-                              <span className="flex items-center gap-1.5 font-semibold text-emerald-900">
-                                <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-600 text-[8px] font-black text-white">✓</span>
-                                Senior OK: {staffDirectory.find((s) => s.id === l.manager_id)?.full_name || 'Manager'}
-                              </span>
-                              {l.manager_reviewed_at && (
-                                <span className="font-mono text-[10px] text-emerald-700">
-                                  {formatAppliedAt(l.manager_reviewed_at)}
-                                </span>
-                              )}
+                            <div className="rounded-lg bg-amber-50/80 px-2.5 py-1.5 border border-amber-200/60 text-xs">
+                              <span className="font-bold text-amber-900">Note: </span>
+                              <span className="font-medium text-amber-950">{l.remarks}</span>
                             </div>
                           )}
 
@@ -2016,21 +2018,6 @@ const [previewAttachment, setPreviewAttachment] = useState<{ url: string; isImag
                             <p className="text-[11px] font-medium text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-200/70">
                               {l.status === 'approved' ? '✓ Approved' : '✕ Rejected'} by <strong className="text-slate-900">{getApproverName(l)}</strong>
                             </p>
-                          )}
-
-                          {/* Attachment Link */}
-                          {l.attachment_url && (
-                            <button
-                              type="button"
-                              onClick={() => openLeaveAttachment(l.id, l.attachment_url)}
-                              className="flex w-full items-center justify-between rounded-lg border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs font-semibold text-indigo-900 active:scale-[0.99] transition shadow-2xs"
-                            >
-                              <span className="flex items-center gap-2">
-                                <FileText className="h-4 w-4 text-indigo-600" />
-                                <span>View Attached Document</span>
-                              </span>
-                              <span className="text-[11px] font-mono text-indigo-600">Open ↗</span>
-                            </button>
                           )}
 
                           {/* Action Bar for Mobile */}
