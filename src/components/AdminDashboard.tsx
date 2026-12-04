@@ -178,32 +178,18 @@ export default function AdminDashboard({
           }
           raw = res.attachmentUrl;
         }
-        if (!raw) return;
+        if (!raw) {
+          alert('No attachment uploaded.');
+          return;
+        }
 
         let targetUrl = raw;
-        if (raw.startsWith('data:')) {
-          const parts = raw.split(',');
-          const mime = parts[0].match(/:(.*?);/)?.[1] || 'application/pdf';
-          const bstr = atob(parts[1].replace(/\s/g, ''));
-          let n = bstr.length;
-          const u8arr = new Uint8Array(n);
-          while (n--) u8arr[n] = bstr.charCodeAt(n);
-          targetUrl = URL.createObjectURL(new Blob([u8arr], { type: mime }));
-        } else if (!raw.startsWith('http://') && !raw.startsWith('https://')) {
+        if (!raw.startsWith('data:') && !raw.startsWith('http://') && !raw.startsWith('https://')) {
           targetUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/leave-attachments/${raw.replace(/^\/+/, '')}`;
         }
 
-        // Bypasses iOS Safari and Android Chrome popup blockers
-        const link = document.createElement('a');
-        link.href = targetUrl;
-        link.target = '_blank';
-        link.rel = 'noopener,noreferrer';
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        if (raw.startsWith('data:')) {
-          setTimeout(() => URL.revokeObjectURL(targetUrl), 60000);
-        }
+        const isImage = targetUrl.startsWith('data:image/') || /\.(jpg|jpeg|png|webp|gif)($|\?)/i.test(targetUrl);
+        setPreviewAttachment({ url: targetUrl, isImage });
       } catch {
         alert('Unable to open attachment.');
       }
@@ -237,7 +223,8 @@ export default function AdminDashboard({
       setBusyId(null);
     }
   };
-
+// In-App Attachment Viewer State (Bypasses iOS/Safari popup restrictions)
+const [previewAttachment, setPreviewAttachment] = useState<{ url: string; isImage: boolean } | null>(null);
   // Real-time toast state with distinct alert categories
   const [liveToast, setLiveToast] = useState<{
     type: 'leave' | 'advance' | 'store';
@@ -1835,33 +1822,21 @@ export default function AdminDashboard({
           {tab === 'leaves' && canSeeLeaves && (
             <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-x-clip">
               {/* Header Bar */}
-              <div className="sticky top-0 z-20 rounded-t-xl flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 bg-white/95 backdrop-blur-md px-3.5 py-2.5 sm:px-4">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-[13px] font-semibold tracking-tight text-slate-900">Leave Requests</h2>
-                  <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600 tabular-nums">
-                    {filteredLeaves.length}
-                  </span>
-                </div>
-
-                {/* Filter and Search Bar */}
-                <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
-                  <div className="relative flex-1 sm:flex-none sm:w-44">
-                    <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
-                    <input
-                      type="text"
-                      placeholder="Search staff or code..."
-                      value={leaveSearch}
-                      onChange={(e) => setLeaveSearch(e.target.value)}
-                      className="h-7 w-full rounded-lg border border-slate-200 bg-slate-50/70 pl-8 pr-2 text-[11px] text-slate-900 outline-none focus:border-slate-400 focus:bg-white transition"
-                    />
+              <div className="sticky top-0 z-20 rounded-t-xl border-b border-slate-200 bg-white/95 backdrop-blur-md px-3.5 py-2.5 sm:px-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-[13px] font-semibold tracking-tight text-slate-900">Leave Requests</h2>
+                    <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600 tabular-nums">
+                      {filteredLeaves.length}
+                    </span>
                   </div>
 
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
                     <input
                       type="date"
                       value={leaveDateFilter}
                       onChange={(e) => setLeaveDateFilter(e.target.value)}
-                      title="Filter leaves on specific date"
+                      title="Filter by date"
                       className="h-7 rounded-lg border border-slate-200 bg-slate-50/70 px-2 font-mono text-[11px] text-slate-700 outline-none focus:border-slate-400 focus:bg-white"
                     />
                     {leaveDateFilter && (
@@ -1869,45 +1844,59 @@ export default function AdminDashboard({
                         type="button"
                         onClick={() => setLeaveDateFilter('')}
                         title="Clear date filter"
-                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-100"
                       >
                         <X className="h-3 w-3" />
                       </button>
                     )}
                   </div>
+                </div>
 
-                  <div className="inline-flex items-center rounded-lg border border-slate-200/80 bg-slate-100/80 p-0.5 text-[11px] font-medium text-slate-600">
+                {/* Filter and Search Bar */}
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                  <div className="relative flex-1">
+                    <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                    <input
+                      type="text"
+                      placeholder="Search staff, code or department..."
+                      value={leaveSearch}
+                      onChange={(e) => setLeaveSearch(e.target.value)}
+                      className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50/70 pl-8 pr-2 text-xs text-slate-900 outline-none focus:border-slate-400 focus:bg-white transition"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-3 sm:flex items-center rounded-lg border border-slate-200/80 bg-slate-100/80 p-0.5 text-xs font-medium text-slate-600">
                     <button
                       type="button"
                       onClick={() => setFilterStatus('all')}
-                      className={`rounded-md px-2.5 py-0.5 transition ${
+                      className={`rounded-md py-1 sm:px-2.5 text-center transition ${
                         filterStatus === 'all'
                           ? 'bg-white font-semibold text-slate-900 shadow-2xs'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      All <span className="ml-0.5 font-mono text-[10px] text-slate-400">{allLeaves.length}</span>
+                      All <span className="font-mono text-[10px] text-slate-400">({allLeaves.length})</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setFilterStatus('pending')}
-                      className={`rounded-md px-2.5 py-0.5 transition ${
+                      className={`rounded-md py-1 sm:px-2.5 text-center transition ${
                         filterStatus === 'pending'
                           ? 'bg-white font-semibold text-slate-900 shadow-2xs'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
                       Pending{' '}
-                      <span className={`ml-0.5 rounded px-1 font-mono text-[10px] font-semibold ${
-                        pendingLeavesCount > 0 ? 'bg-amber-100 text-amber-800' : 'text-slate-400'
+                      <span className={`font-mono text-[10px] font-semibold ${
+                        pendingLeavesCount > 0 ? 'text-amber-700' : 'text-slate-400'
                       }`}>
-                        {pendingLeavesCount}
+                        ({pendingLeavesCount})
                       </span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setFilterStatus('resolved')}
-                      className={`rounded-md px-2.5 py-0.5 transition ${
+                      className={`rounded-md py-1 sm:px-2.5 text-center transition ${
                         filterStatus === 'resolved'
                           ? 'bg-white font-semibold text-slate-900 shadow-2xs'
                           : 'text-slate-600 hover:text-slate-900'
@@ -1922,35 +1911,41 @@ export default function AdminDashboard({
               {/* Mobile View: High-Performance Card Feed */}
               <div className="block sm:hidden divide-y divide-slate-100 bg-white">
                 {filteredLeaves.map((l) => {
-                  const totalQuota = Number(l.applicant?.annual_leave_quota || 18);
-                  const used = Number(l.applicant?.leaves_used || 0);
-                  const remaining = Math.max(0, totalQuota - used);
                   const isDateRange = l.end_date && l.end_date !== l.start_date;
                   const isOpen = !!expandedMobileIds[`mob-leave-${l.id}`];
 
                   return (
-                    <div key={l.id} className="p-3.5">
+                    <div key={l.id} className="p-3">
                       {/* Compact Collapsed Row (Tap to Expand) */}
                       <button
                         type="button"
                         onClick={() => toggleMobileExpand(`mob-leave-${l.id}`)}
-                        className="flex w-full items-center justify-between gap-2 text-left"
+                        className="flex w-full items-center justify-between gap-2.5 text-left"
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
                           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 font-bold text-[11px] text-white">
                             {getInitials(l.applicant?.full_name)}
                           </div>
-                          <div className="min-w-0">
-                            <p className="font-bold text-slate-900 truncate text-xs">{l.applicant?.full_name}</p>
-                            <p className="font-mono text-[10px] text-slate-500 truncate">
-                              {formatLeaveDuration(l)} · {isDateRange ? `${formatDate(l.start_date)} → ${formatDate(l.end_date)}` : formatDate(l.start_date)}
+                          <div className="min-w-0 flex-1">
+                            <p className="font-semibold text-slate-950 truncate text-xs leading-tight">
+                              {l.applicant?.full_name}
                             </p>
+                            <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-500 font-mono">
+                              <span className="font-semibold text-slate-800">
+                                {formatLeaveDuration(l)}
+                              </span>
+                              <span>·</span>
+                              <span className="truncate">
+                                {isDateRange ? `${formatDate(l.start_date)} → ${formatDate(l.end_date)}` : formatDate(l.start_date)}
+                              </span>
+                            </div>
                           </div>
                         </div>
+
                         <div className="flex items-center gap-1.5 shrink-0">
                           {l.status === 'pending' && l.remarks && (
-                            <span className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-800 border border-amber-300">
-                              💬 Note Sent
+                            <span className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-800">
+                              💬 Note
                             </span>
                           )}
                           {getLeaveStatusBadge(l)}
@@ -1960,140 +1955,158 @@ export default function AdminDashboard({
 
                       {/* Expandable Details */}
                       {isOpen && (
-                        <div className="mt-3 space-y-2.5 border-t border-slate-100 pt-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5">
-                              <span className="rounded bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 border border-blue-200/60">
-                                {formatLeaveDuration(l)}
+                        <div className="mt-2.5 space-y-2 border-t border-slate-100 pt-2.5 text-xs">
+                          {/* Sub-header with time (if short leave) and Full History button */}
+                          <div className="flex items-center justify-between">
+                            {l.type === 'short_leave' && l.start_time ? (
+                              <span className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-indigo-700 border border-indigo-200/60">
+                                <Clock className="h-3 w-3" />
+                                {l.start_time}–{l.end_time}
                               </span>
-                              {l.type === 'short_leave' && l.start_time && (
-                                <span className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2 py-0.5 font-mono text-[10px] font-bold text-indigo-700 border border-indigo-200/60">
-                                  <Clock className="h-3 w-3" />
-                                  {l.start_time}–{l.end_time}
-                                </span>
-                              )}
-                            </div>
+                            ) : (
+                              <span className="font-mono text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+                                Details
+                              </span>
+                            )}
                             <button
                               type="button"
                               onClick={() => openEmployeeHistory(l.applicant, l.user_id)}
-                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100"
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100 active:scale-95"
                             >
-                              <History className="h-3 w-3" />
+                              <History className="h-3 w-3 text-slate-500" />
                               <span>Full History</span>
                             </button>
                           </div>
 
-                      {/* Reason & Office Remark */}
-                      {l.reason && (
-                        <p className="text-xs text-slate-800 bg-slate-50 rounded-lg p-2 border border-slate-100 whitespace-pre-wrap break-words">
-                          {formatReason(l.reason)}
-                        </p>
-                      )}
-                      {l.remarks && (
-                        <p className="text-[11px] font-medium text-amber-900 bg-amber-50/70 rounded-lg px-2.5 py-1.5 border border-amber-200/70">
-                          💬 Note: {l.remarks}
-                        </p>
-                      )}
-                      {l.manager_status === 'approved' && (
-                        <div className="flex items-center justify-between rounded-lg border border-emerald-200/80 bg-emerald-50/70 px-2.5 py-1.5 text-[11px]">
-                          <span className="flex items-center gap-1.5 font-semibold text-emerald-900">
-                            <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-600 text-[8px] font-black text-white">✓</span>
-                            Senior OK: {staffDirectory.find((s) => s.id === l.manager_id)?.full_name || 'Manager'}
-                          </span>
-                          {l.manager_reviewed_at && (
-                            <span className="font-mono text-[10px] text-slate-500">
-                              {formatAppliedAt(l.manager_reviewed_at)}
-                            </span>
+                          {/* Reason */}
+                          {l.reason && (
+                            <div className="rounded-lg bg-slate-50/80 p-2.5 border border-slate-200/60">
+                              <span className="block font-mono text-[9px] font-semibold uppercase tracking-wider text-slate-400 mb-0.5">
+                                Reason
+                              </span>
+                              <p className="text-slate-800 whitespace-pre-wrap break-words leading-relaxed font-medium">
+                                {formatReason(l.reason)}
+                              </p>
+                            </div>
                           )}
+
+                          {/* Discussion Note if present */}
+                          {l.remarks && (
+                            <div className="rounded-lg bg-amber-50/80 p-2 border border-amber-200/60">
+                              <span className="block font-mono text-[9px] font-semibold uppercase tracking-wider text-amber-800 mb-0.5">
+                                Note
+                              </span>
+                              <p className="text-[11px] font-medium text-amber-950">
+                                {l.remarks}
+                              </p>
+                            </div>
+                          )}
+
+                          {/* Senior Endorsement */}
+                          {l.manager_status === 'approved' && (
+                            <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50/80 px-2.5 py-1.5 text-xs">
+                              <span className="flex items-center gap-1.5 font-semibold text-emerald-900">
+                                <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-600 text-[8px] font-black text-white">✓</span>
+                                Senior OK: {staffDirectory.find((s) => s.id === l.manager_id)?.full_name || 'Manager'}
+                              </span>
+                              {l.manager_reviewed_at && (
+                                <span className="font-mono text-[10px] text-emerald-700">
+                                  {formatAppliedAt(l.manager_reviewed_at)}
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Decision info */}
+                          {l.status !== 'pending' && getApproverName(l) && (
+                            <p className="text-[11px] font-medium text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-200/70">
+                              {l.status === 'approved' ? '✓ Approved' : '✕ Rejected'} by <strong className="text-slate-900">{getApproverName(l)}</strong>
+                            </p>
+                          )}
+
+                          {/* Attachment Link */}
+                          {l.attachment_url && (
+                            <button
+                              type="button"
+                              onClick={() => openLeaveAttachment(l.id, l.attachment_url)}
+                              className="flex w-full items-center justify-between rounded-lg border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs font-semibold text-indigo-900 active:scale-[0.99] transition shadow-2xs"
+                            >
+                              <span className="flex items-center gap-2">
+                                <FileText className="h-4 w-4 text-indigo-600" />
+                                <span>View Attached Document</span>
+                              </span>
+                              <span className="text-[11px] font-mono text-indigo-600">Open ↗</span>
+                            </button>
+                          )}
+
+                          {/* Action Bar for Mobile */}
+                          {l.status === 'pending' && l.manager_status === 'pending' ? (
+                            <div className="pt-1.5 border-t border-slate-100">
+                              <span className="inline-flex w-full items-center justify-center rounded-lg border border-amber-200 bg-amber-50 py-1.5 text-[11px] font-semibold text-amber-800">
+                                ⏳ Awaiting Senior ({staffDirectory.find((s) => s.id === l.manager_id)?.full_name || 'Manager'})
+                              </span>
+                            </div>
+                          ) : l.status === 'pending' && l.applicant?.specific_approver_id && l.applicant?.specific_approver_id !== currentUser.id ? (
+                            <div className="pt-1.5 border-t border-slate-100">
+                              <span className="inline-flex w-full items-center justify-center rounded-lg border border-purple-200 bg-purple-50 py-1.5 text-[11px] font-semibold text-purple-800">
+                                🔒 {staffDirectory.find((s) => s.id === l.applicant?.specific_approver_id)?.full_name || 'Designated Approver'} Only
+                              </span>
+                            </div>
+                          ) : l.status === 'pending' && l.applicant?.boss_approval_only && currentUser.role !== 'boss' ? (
+                            <div className="pt-1.5 border-t border-slate-100">
+                              <span className="inline-flex w-full items-center justify-center rounded-lg border border-slate-200 bg-slate-100 py-1.5 text-[11px] font-semibold text-slate-700">
+                                🔒 Boss Approval Only
+                              </span>
+                            </div>
+                          ) : l.status === 'pending' && l.user_id !== currentUser.id ? (
+                            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
+                              <button
+                                disabled={busyId === l.id}
+                                onClick={() => {
+                                  setActiveAction({ id: l.id, type: 'remark', applicantName: l.applicant?.full_name });
+                                  setActionInput('');
+                                }}
+                                className="flex h-9 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-2xs active:scale-95 disabled:opacity-50"
+                              >
+                                <MessageSquareText className="h-3.5 w-3.5 text-slate-500" />
+                                <span>Note</span>
+                              </button>
+                              <button
+                                disabled={busyId === l.id}
+                                onClick={() => {
+                                  setActiveAction({ id: l.id, type: 'reject', applicantName: l.applicant?.full_name });
+                                  setActionInput('');
+                                }}
+                                className="flex h-9 items-center justify-center gap-1 rounded-lg border border-rose-200 bg-rose-50 text-xs font-semibold text-rose-700 shadow-2xs active:scale-95 disabled:opacity-50"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                                <span>Reject</span>
+                              </button>
+                              <button
+                                disabled={busyId === l.id}
+                                onClick={() => setActiveAction({ id: l.id, type: 'approve', applicantName: l.applicant?.full_name, module: 'leave', detail: `${formatDate(l.start_date)} (${formatLeaveDuration(l)})` })}
+                                className="flex h-9 items-center justify-center gap-1 rounded-lg bg-emerald-600 text-xs font-bold text-white shadow-2xs active:scale-95 disabled:opacity-50"
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                                <span>{busyId === l.id ? '...' : 'Approve'}</span>
+                              </button>
+                            </div>
+                          ) : l.status === 'approved' && hasMdoAccess ? (
+                            <div className="pt-1.5 border-t border-slate-100">
+                              <button
+                                onClick={() => setActiveAction({ id: l.id, type: 'revoke', applicantName: l.applicant?.full_name })}
+                                className="flex w-full h-9 items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 py-1.5 text-xs font-semibold text-rose-700 active:scale-95"
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                <span>Revoke Approval (Restore Quota)</span>
+                              </button>
+                            </div>
+                          ) : null}
                         </div>
                       )}
-
-                      {l.status !== 'pending' && getApproverName(l) && (
-                        <p className="text-[11px] font-medium text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-200/70">
-                          {l.status === 'approved' ? '✓ Approved' : '✕ Rejected'} by <strong className="text-slate-900">{getApproverName(l)}</strong>
-                        </p>
-                      )}
-
-                      {l.attachment_url && (
-                        <div>
-                          <button
-                            type="button"
-                            onClick={() => openLeaveAttachment(l.id, l.attachment_url)}
-                            className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 border border-indigo-200"
-                          >
-                            📎 View File
-                          </button>
-                        </div>
-                      )}
-
-                      {/* Action Bar for Mobile */}
-                      {l.status === 'pending' && l.manager_status === 'pending' ? (
-                        <div className="pt-2 border-t border-slate-100">
-                          <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800">
-                            ⏳ Awaiting Senior: {staffDirectory.find((s) => s.id === l.manager_id)?.full_name || 'Manager'}
-                          </span>
-                        </div>
-                      ) : l.status === 'pending' && l.applicant?.specific_approver_id && l.applicant?.specific_approver_id !== currentUser.id ? (
-                        <div className="pt-2 border-t border-slate-100">
-                          <span className="inline-flex items-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50 px-2.5 py-1.5 text-[11px] font-semibold text-purple-800">
-                            🔒 {staffDirectory.find((s) => s.id === l.applicant?.specific_approver_id)?.full_name || 'Designated Approver'} Only
-                          </span>
-                        </div>
-                      ) : l.status === 'pending' && l.applicant?.boss_approval_only && currentUser.role !== 'boss' ? (
-                        <div className="pt-2 border-t border-slate-100">
-                          <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700">
-                            🔒 Boss Approval Only
-                          </span>
-                        </div>
-                      ) : l.status === 'pending' && l.user_id !== currentUser.id ? (
-                        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
-                          <button
-                            disabled={busyId === l.id}
-                            onClick={() => {
-                              setActiveAction({ id: l.id, type: 'remark', applicantName: l.applicant?.full_name });
-                              setActionInput('');
-                            }}
-                            className="flex min-h-[40px] items-center justify-center gap-1 rounded-lg border border-slate-200 py-2 text-xs font-semibold text-slate-700 bg-slate-50 active:scale-95 disabled:opacity-50"
-                          >
-                            <MessageSquareText className="h-3.5 w-3.5 text-amber-600" />
-                            Note
-                          </button>
-                          <button
-                            disabled={busyId === l.id}
-                            onClick={() => {
-                              setActiveAction({ id: l.id, type: 'reject', applicantName: l.applicant?.full_name });
-                              setActionInput('');
-                            }}
-                            className="flex min-h-[40px] items-center justify-center gap-1 rounded-lg border border-rose-200 bg-rose-50/50 py-2 text-xs font-semibold text-rose-700 active:scale-95 disabled:opacity-50"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                            Reject
-                          </button>
-                          <button
-                            disabled={busyId === l.id}
-                            onClick={() => setActiveAction({ id: l.id, type: 'approve', applicantName: l.applicant?.full_name, module: 'leave', detail: `${formatDate(l.start_date)} (${formatLeaveDuration(l)})` })}
-                            className="flex min-h-[40px] items-center justify-center gap-1 rounded-lg bg-emerald-600 py-2 text-xs font-bold text-white shadow-2xs active:scale-95 disabled:opacity-50"
-                          >
-                            <Check className="h-3.5 w-3.5" />
-                            {busyId === l.id ? 'Saving...' : 'Approve'}
-                          </button>
-                        </div>
-                      ) : l.status === 'approved' && hasMdoAccess ? (
-                        <div className="pt-2 border-t border-slate-100">
-                          <button
-                            onClick={() => setActiveAction({ id: l.id, type: 'revoke', applicantName: l.applicant?.full_name })}
-                            className="flex w-full min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/70 py-1.5 text-xs font-semibold text-rose-700 active:scale-95"
-                          >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                            Revoke Approval (Restore Quota)
-                          </button>
-                        </div>
-                      ) : null}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                    </div>
+                  );
+                })}
 
               {filteredLeaves.length === 0 && (
                   <div className="p-10 text-center">
@@ -4827,7 +4840,58 @@ export default function AdminDashboard({
         );
       })()}
 
-      {/* ================= 4. LOGOUT CONFIRMATION MODAL ================= */}
+      {/* ================= IN-APP ATTACHMENT VIEWER MODAL ================= */}
+      {previewAttachment && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-3 animate-in fade-in"
+          onClick={() => setPreviewAttachment(null)}
+        >
+          <div
+            className="relative flex flex-col max-w-lg w-full max-h-[90vh] bg-white rounded-2xl overflow-hidden shadow-2xl border border-slate-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 bg-white">
+              <span className="text-xs font-bold text-slate-900">Attachment Preview</span>
+              <button
+                type="button"
+                onClick={() => setPreviewAttachment(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-auto p-4 flex items-center justify-center bg-slate-50 min-h-[280px]">
+              {previewAttachment.isImage ? (
+                <img
+                  src={previewAttachment.url}
+                  alt="Attachment Preview"
+                  className="max-h-[70vh] w-auto max-w-full object-contain rounded-lg shadow-2xs"
+                />
+              ) : (
+                <iframe
+                  src={previewAttachment.url}
+                  title="Attachment Document"
+                  className="w-full h-[65vh] rounded-lg border border-slate-200 bg-white"
+                />
+              )}
+            </div>
+            <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2.5 bg-white">
+              <span className="text-[11px] text-slate-400 font-mono">
+                {previewAttachment.isImage ? 'Image Document' : 'Document File'}
+              </span>
+              <a
+                href={previewAttachment.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                download="attachment"
+                className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+              >
+                Open Full ↗
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
       {showLogoutConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 animate-in fade-in">
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl border border-slate-100">
