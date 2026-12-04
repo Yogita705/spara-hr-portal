@@ -47,7 +47,7 @@ export default function MobileStaffView({
 }) {
   const [activeTab, setActiveTab] = useState<'home' | 'leave' | 'advance' | 'store' | 'alerts' | 'approvals'>('home');
   const [teamApprovalTab, setTeamApprovalTab] = useState<'pending' | 'reviewed'>('pending');
-  const [actionCard, setActionCard] = useState<{ id: string; type: 'reject' | 'note' } | null>(null);
+  const [actionCard, setActionCard] = useState<{ id: string; type: 'approve' | 'reject' | 'note' } | null>(null);
   const [actionInputText, setActionInputText] = useState('');
   const [confirmingUndoId, setConfirmingUndoId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -780,18 +780,11 @@ export default function MobileStaffView({
 
                         {/* 3 CLEAN DASHBOARD-STYLE ACTION BUTTONS */}
                         <div className="grid grid-cols-3 gap-2 pt-1">
-                          <button
+                        <button
                             type="button"
                             disabled={busy}
-                            onClick={async () => {
-                              setBusy(true);
-                              const res = await managerReviewLeaveAction(tl.id, currentUser.id, true);
-                              setBusy(false);
-                              if (res.error) setMessage({ type: 'err', text: res.error });
-                              else {
-                                setMessage({ type: 'ok', text: `Forwarded ${app?.full_name}'s leave to MDO!` });
-                                router.refresh();
-                              }
+                            onClick={() => {
+                              setActionCard({ id: tl.id, type: 'approve' });
                             }}
                             className="rounded-xl bg-emerald-600 py-2 text-center text-xs font-bold text-white shadow-2xs active:scale-95 disabled:opacity-50"
                           >
@@ -1538,100 +1531,140 @@ export default function MobileStaffView({
         {/* Swipe Pill / Drag Indicator */}
         <div className="mx-auto h-1.5 w-12 rounded-full bg-slate-300" />
 
-        {/* Sheet Header */}
-        <div>
-          <div className="flex items-center justify-between">
-            <span className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 font-mono text-[10px] font-bold ${
-              actionCard.type === 'reject' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-800'
-            }`}>
-              {actionCard.type === 'reject' ? '✕ REJECT LEAVE' : '💬 SEND NOTE / QUERY'}
-            </span>
-            {activeLeave && (
-              <span className="font-mono text-xs font-semibold text-slate-500">
-                {formatLeaveDuration(activeLeave)}
-              </span>
-            )}
-          </div>
-          <h3 className="mt-1.5 text-base font-bold text-slate-900">
-            {activeApplicant?.full_name}{' '}
-            <span className="font-mono text-xs font-normal text-slate-500">
-              ({activeApplicant?.emp_code})
-            </span>
-          </h3>
-          <p className="text-[11px] text-slate-500 mt-0.5">
-            {actionCard.type === 'reject'
-              ? t('रिजेक्ट करने की वजह दर्ज करें (कर्मचारी को सूचित किया जाएगा)', 'Provide a reason for rejection (staff will be notified)')
-              : t('कर्मचारी को कोई सवाल या संदेश भेजें', 'Send a direct message or query to staff')}
-          </p>
-        </div>
+{/* Sheet Header */}
+<div>
+                <div className="flex items-center justify-between">
+                  <span className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 font-mono text-[10px] font-bold ${
+                    actionCard.type === 'approve'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : actionCard.type === 'reject'
+                      ? 'bg-rose-100 text-rose-800'
+                      : 'bg-slate-100 text-slate-800'
+                  }`}>
+                    {actionCard.type === 'approve'
+                      ? '✓ APPROVE LEAVE'
+                      : actionCard.type === 'reject'
+                      ? '✕ REJECT LEAVE'
+                      : '💬 SEND NOTE / QUERY'}
+                  </span>
+                  {activeLeave && (
+                    <span className="font-mono text-xs font-semibold text-slate-500">
+                      {formatLeaveDuration(activeLeave)}
+                    </span>
+                  )}
+                </div>
+                <h3 className="mt-1.5 text-base font-bold text-slate-900">
+                  {activeApplicant?.full_name}{' '}
+                  <span className="font-mono text-xs font-normal text-slate-500">
+                    ({activeApplicant?.emp_code})
+                  </span>
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {actionCard.type === 'approve'
+                    ? t('क्या आप वाकई यह छुट्टी मंज़ूर करके MDO को भेजना चाहते हैं?', 'Are you sure you want to approve and forward this request?')
+                    : actionCard.type === 'reject'
+                    ? t('रिजेक्ट करने की वजह दर्ज करें (कर्मचारी को सूचित किया जाएगा)', 'Provide a reason for rejection (staff will be notified)')
+                    : t('कर्मचारी को कोई सवाल या संदेश भेजें', 'Send a direct message or query to staff')}
+                </p>
+              </div>
 
-        {/* Textarea Input */}
-        <textarea
-          autoFocus
-          rows={3}
-          placeholder={
-            actionCard.type === 'reject'
-              ? t('रिजेक्ट करने की वजह लिखें...', 'Enter reason for rejection...')
-              : t('संदेश या सवाल लिखें...', 'Write note or message for staff...')
-          }
-          value={actionInputText}
-          onChange={(e) => setActionInputText(e.target.value)}
-          className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 focus:bg-white"
-        />
+              {/* Approve Summary Box or Input Box */}
+              {actionCard.type === 'approve' ? (
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-emerald-950 space-y-1.5">
+                  <p className="font-bold">
+                    📅 {formatDate(activeLeave.start_date)}
+                    {activeLeave.end_date && activeLeave.end_date !== activeLeave.start_date ? ` → ${formatDate(activeLeave.end_date)}` : ''}
+                    {' · '}{formatLeaveDuration(activeLeave)}
+                  </p>
+                  {activeLeave.reason && (
+                    <p className="text-[11px] text-emerald-900 leading-snug">
+                      <strong className="text-emerald-950">Reason:</strong> {activeLeave.reason}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <textarea
+                  autoFocus
+                  rows={3}
+                  placeholder={
+                    actionCard.type === 'reject'
+                      ? t('रिजेक्ट करने की वजह लिखें...', 'Enter reason for rejection...')
+                      : t('संदेश या सवाल लिखें...', 'Write note or message for staff...')
+                  }
+                  value={actionInputText}
+                  onChange={(e) => setActionInputText(e.target.value)}
+                  className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 focus:bg-white"
+                />
+              )}
 
-        {/* Bottom Actions */}
-        <div className="flex gap-2.5 pt-1">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setActionCard(null);
-              setActionInputText('');
-            }}
-            className="flex-1 rounded-xl border border-slate-200 bg-slate-100 py-3 text-xs font-bold text-slate-700 active:scale-95"
-          >
-            {t('रद्द करें', 'Cancel')}
-          </button>
+              {/* Bottom Actions */}
+              <div className="flex gap-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setActionCard(null);
+                    setActionInputText('');
+                  }}
+                  className="flex-1 rounded-xl border border-slate-200 bg-slate-100 py-3 text-xs font-bold text-slate-700 active:scale-95"
+                >
+                  {t('रद्द करें', 'Cancel')}
+                </button>
 
-          <button
-            type="button"
-            disabled={busy || (actionCard.type === 'reject' && !actionInputText.trim())}
-            onClick={async () => {
-              if (!activeLeave) return;
-              setBusy(true);
-              if (actionCard.type === 'reject') {
-                const res = await managerReviewLeaveAction(activeLeave.id, currentUser.id, false, actionInputText.trim());
-                setBusy(false);
-                if (res.error) setMessage({ type: 'err', text: res.error });
-                else {
-                  setMessage({ type: 'ok', text: `Rejected with note!` });
-                  setActionCard(null);
-                  setActionInputText('');
-                  router.refresh();
-                }
-              } else {
-                const res = await sendLeaveRemarkAction(activeLeave.id, currentUser.id, actionInputText.trim());
-                setBusy(false);
-                if (res.error) setMessage({ type: 'err', text: res.error });
-                else {
-                  setMessage({ type: 'ok', text: `Message sent to ${activeApplicant?.full_name}!` });
-                  setActionCard(null);
-                  setActionInputText('');
-                  router.refresh();
-                }
-              }
-            }}
-            className={`flex-1 rounded-xl py-3 text-xs font-bold text-white shadow-2xs active:scale-95 disabled:opacity-50 ${
-              actionCard.type === 'reject' ? 'bg-rose-600' : 'bg-[#090D16]'
-            }`}
-          >
-            {busy
-              ? t('कृपया प्रतीक्षा करें...', 'Processing...')
-              : actionCard.type === 'reject'
-              ? t('Confirm Reject', 'Confirm Reject')
-              : t('Send Message', 'Send Message')}
-          </button>
-        </div>
+                <button
+                  type="button"
+                  disabled={busy || (actionCard.type === 'reject' && !actionInputText.trim())}
+                  onClick={async () => {
+                    if (!activeLeave) return;
+                    setBusy(true);
+                    if (actionCard.type === 'approve') {
+                      const res = await managerReviewLeaveAction(activeLeave.id, currentUser.id, true);
+                      setBusy(false);
+                      if (res.error) setMessage({ type: 'err', text: res.error });
+                      else {
+                        setMessage({ type: 'ok', text: `Forwarded ${activeApplicant?.full_name}'s leave to MDO!` });
+                        setActionCard(null);
+                        router.refresh();
+                      }
+                    } else if (actionCard.type === 'reject') {
+                      const res = await managerReviewLeaveAction(activeLeave.id, currentUser.id, false, actionInputText.trim());
+                      setBusy(false);
+                      if (res.error) setMessage({ type: 'err', text: res.error });
+                      else {
+                        setMessage({ type: 'ok', text: `Rejected with note!` });
+                        setActionCard(null);
+                        setActionInputText('');
+                        router.refresh();
+                      }
+                    } else {
+                      const res = await sendLeaveRemarkAction(activeLeave.id, currentUser.id, actionInputText.trim());
+                      setBusy(false);
+                      if (res.error) setMessage({ type: 'err', text: res.error });
+                      else {
+                        setMessage({ type: 'ok', text: `Message sent to ${activeApplicant?.full_name}!` });
+                        setActionCard(null);
+                        setActionInputText('');
+                        router.refresh();
+                      }
+                    }
+                  }}
+                  className={`flex-1 rounded-xl py-3 text-xs font-bold text-white shadow-2xs active:scale-95 disabled:opacity-50 ${
+                    actionCard.type === 'approve'
+                      ? 'bg-emerald-600'
+                      : actionCard.type === 'reject'
+                      ? 'bg-rose-600'
+                      : 'bg-[#090D16]'
+                  }`}
+                >
+                  {busy
+                    ? t('कृपया प्रतीक्षा करें...', 'Processing...')
+                    : actionCard.type === 'approve'
+                    ? t('हाँ, मंज़ूर करें', 'Yes, Approve')
+                    : actionCard.type === 'reject'
+                    ? t('Confirm Reject', 'Confirm Reject')
+                    : t('Send Message', 'Send Message')}
+                </button>
+              </div>
       </div>
     </div>
   );
