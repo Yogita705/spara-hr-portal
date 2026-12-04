@@ -205,7 +205,8 @@ export default function AdminDashboard({
           } catch {}
         }
 
-        setPreviewAttachment({ url: targetUrl, isImage });
+        // Directly open/redirect to new tab instead of showing in-app modal
+        window.open(targetUrl, '_blank', 'noopener,noreferrer');
       } catch {
         alert('Unable to open attachment.');
       }
@@ -4927,67 +4928,7 @@ const [previewAttachment, setPreviewAttachment] = useState<{ url: string; isImag
         );
       })()}
 
-      {/* ================= IN-APP ATTACHMENT VIEWER MODAL ================= */}
-      {previewAttachment && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-3 animate-in fade-in"
-          onClick={() => setPreviewAttachment(null)}
-        >
-          <div
-            className="relative flex flex-col max-w-lg w-full max-h-[90vh] bg-white rounded-2xl overflow-hidden shadow-2xl border border-slate-200"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 bg-white">
-              <span className="text-xs font-bold text-slate-900">Attachment Preview</span>
-              <button
-                type="button"
-                onClick={() => setPreviewAttachment(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-auto p-4 flex items-center justify-center bg-slate-50 min-h-[280px]">
-              {previewAttachment.isImage ? (
-                <img
-                  src={previewAttachment.url}
-                  alt="Attachment Preview"
-                  className="max-h-[70vh] w-auto max-w-full object-contain rounded-lg shadow-2xs"
-                />
-              ) : (
-                <object
-                  data={previewAttachment.url}
-                  type="application/pdf"
-                  className="w-full h-[65vh] rounded-lg border border-slate-200 bg-white"
-                >
-                  <div className="flex flex-col items-center justify-center p-6 text-center space-y-2">
-                    <p className="text-xs text-slate-600">Document ready to open.</p>
-                    <button
-                      type="button"
-                      onClick={() => window.open(previewAttachment.url, '_blank')}
-                      className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 active:scale-95 transition"
-                    >
-                      Open PDF in New Window ↗
-                    </button>
-                  </div>
-                </object>
-              )}
-            </div>
-            <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2.5 bg-white">
-              <span className="text-[11px] text-slate-400 font-mono">
-                {previewAttachment.isImage ? 'Image Document' : 'Document File'}
-              </span>
-              <button
-                type="button"
-                onClick={() => window.open(previewAttachment.url, '_blank')}
-                className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 active:scale-95 transition"
-              >
-                Open Full ↗
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Attachment Viewer Modal Removed - Files open directly in new tab */}
       {showLogoutConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 animate-in fade-in">
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl border border-slate-100">
