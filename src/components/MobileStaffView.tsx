@@ -17,6 +17,7 @@ import {
   sendLeaveRemarkAction,
 } from '@/app/actions/hr-actions';
 import { logoutAction } from '@/app/actions/auth-actions';
+import { createClient } from '@/lib/supabase/client';
 
 type Employee = {
   id: string;
@@ -143,6 +144,29 @@ export default function MobileStaffView({
     return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
   }, []);
   const router = useRouter();
+
+  // 👉 Auto-update: Chutti, advance ya alert aate hi screen live refresh hogi (recent se hatane ki zaroorat nahi)
+  useEffect(() => {
+    const supabase = createClient();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const triggerRefresh = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => router.refresh(), 800);
+    };
+
+    const channel = supabase
+      .channel('staff-live-updates')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'leave_requests' }, triggerRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'advance_requests' }, triggerRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'store_requests' }, triggerRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, triggerRefresh)
+      .subscribe();
+
+    return () => {
+      if (timer) clearTimeout(timer);
+      supabase.removeChannel(channel);
+    };
+  }, [router]);
 
   // 👉 FAIL-SAFE: Agar Dashboard wali ID mobile me yahan aa jaye, turant /dashboard par bhejo
   useEffect(() => {
