@@ -405,67 +405,83 @@ export async function updateEmployeeRoleAction(
 }
 export async function sendLeaveRemarkAction(
   leaveId: string,
-  reviewerId: string,
+  senderId: string,
   remark: string
 ) {
-  if (!remark?.trim()) return { error: 'Please enter a remark/message.' };
+  if (!remark?.trim()) return { error: 'Please enter a message or note.' };
 
-  const { data: reviewer } = await supabaseAdmin
+  const { data: sender } = await supabaseAdmin
     .from('employees')
-    .select('full_name, role')
-    .eq('id', reviewerId)
+    .select('id, full_name, role')
+    .eq('id', senderId)
     .single();
 
   const { data: existingLeave } = await supabaseAdmin
     .from('leave_requests')
-    .select('user_id, manager_id, remarks')
+    .select('user_id, manager_id, remarks, start_date')
     .eq('id', leaveId)
     .single();
 
   if (!existingLeave) return { error: 'Leave request not found.' };
 
-  const isManager = existingLeave.manager_id === reviewerId;
-  const isAuthorized = isManager || ['hr_mdo', 'boss', 'accounts'].includes(reviewer?.role || '');
+  const isApplicant = existingLeave.user_id === senderId;
+  const isManager = existingLeave.manager_id === senderId;
+  const isManagement = ['boss', 'hr_mdo', 'accounts'].includes(sender?.role || '');
 
-  if (!isAuthorized) {
-    return { error: 'You are not authorized to send remarks for this leave.' };
+  if (!isApplicant && !isManager && !isManagement) {
+    return { error: 'You are not authorized to send notes for this leave.' };
   }
 
-  // Thread history build karein
-  let thread: Array<{ sender: string; text: string; at?: string }> = [];
+  // Pura historical thread parse karein
+  let thread: Array<{ sender: string; sender_id: string; role?: string; text: string; at: string }> = [];
   if (existingLeave.remarks) {
     try {
-      const p = JSON.parse(existingLeave.remarks);
-      if (Array.isArray(p)) thread = p;
-      else thread = [{ sender: 'Office', text: String(existingLeave.remarks), at: new Date().toISOString() }];
+      const parsed = JSON.parse(existingLeave.remarks);
+      if (Array.isArray(parsed)) thread = parsed;
+      else thread = [{ sender: 'Office', sender_id: '', text: String(existingLeave.remarks), at: new Date().toISOString() }];
     } catch {
-      thread = [{ sender: 'Office', text: String(existingLeave.remarks), at: new Date().toISOString() }];
+      thread = [{ sender: 'Office', sender_id: '', text: String(existingLeave.remarks), at: new Date().toISOString() }];
     }
   }
+
+  const roleLabel = sender?.role === 'boss' ? 'Boss' : sender?.role === 'hr_mdo' ? 'HR/MDO' : isManager ? 'Senior' : 'Staff';
   thread.push({
-    sender: reviewer?.full_name || 'Management',
+    sender: sender?.full_name || 'User',
+    sender_id: sender?.id || senderId,
+    role: roleLabel,
     text: remark.trim(),
     at: new Date().toISOString(),
   });
 
-  const { data: leave, error } = await supabaseAdmin
+  const { error } = await supabaseAdmin
     .from('leave_requests')
     .update({ remarks: JSON.stringify(thread) })
-    .eq('id', leaveId)
-    .select('user_id')
-    .single();
+    .eq('id', leaveId);
 
   if (error) return { error: error.message };
 
-  // Send direct alert to employee mobile view
-  await supabaseAdmin.from('notifications').insert({
-    user_id: leave.user_id,
-    title: `💬 Office Se Message Aaya Hai (${reviewer?.full_name || 'Senior'})`,
-    message: `Aapki leave ke baare me poochha gaya hai: "${remark.trim()}"`,
-  });
+  // Multi-party smart notifications:
+  // 1. Agar message Applicant (Lovelesh) ne nahi bheja, toh Lovelesh ko notify karein
+  if (!isApplicant) {
+    await supabaseAdmin.from('notifications').insert({
+      user_id: existingLeave.user_id,
+      title: `💬 Leave Note (${sender?.full_name || 'Office'})`,
+      message: `${sender?.full_name}: "${remark.trim()}"`,
+    });
+  }
+
+  // 2. Agar Senior Manager (Kiran Bhatt) assigned hai aur message unhone nahi bheja, toh Senior ko notify karein
+  if (existingLeave.manager_id && existingLeave.manager_id !== senderId) {
+    await supabaseAdmin.from('notifications').insert({
+      user_id: existingLeave.manager_id,
+      title: `💬 Leave Update (${sender?.full_name})`,
+      message: `${sender?.full_name} ne note add kiya: "${remark.trim()}"`,
+    });
+  }
 
   revalidatePath('/dashboard');
   revalidatePath('/');
+  await notifyAdminLiveFeed();
   return { success: true };
 }
 

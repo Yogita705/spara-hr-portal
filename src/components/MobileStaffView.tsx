@@ -52,10 +52,11 @@ export default function MobileStaffView({
   const [actionCard, setActionCard] = useState<{ id: string; type: 'approve' | 'reject' | 'note' } | null>(null);
   const [actionInputText, setActionInputText] = useState('');
   const [confirmingUndoId, setConfirmingUndoId] = useState<string | null>(null);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [replyLeaveId, setReplyLeaveId] = useState<string | null>(null);
   const [replyLeaveText, setReplyLeaveText] = useState('');
 
-  const parseRemarksThread = (raw?: string | null): Array<{ sender: string; text: string; at?: string }> => {
+  const parseRemarksThread = (raw?: string | null): Array<{ sender: string; sender_id?: string; role?: string; text: string; at?: string }> => {
     if (!raw) return [];
     try {
       const p = JSON.parse(raw);
@@ -63,7 +64,6 @@ export default function MobileStaffView({
     } catch {}
     return [{ sender: 'Office', text: String(raw) }];
   };
-  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   // Auto-dismiss the message banner after 3.5 seconds
@@ -692,89 +692,35 @@ export default function MobileStaffView({
                           {l.reason && (
                             <p className="text-slate-700 break-words">{l.reason}</p>
                           )}
-                          {l.remarks && (
-                            <div className="space-y-1.5">
-                              {parseRemarksThread(l.remarks).map((note, idx) => (
-                                <div
-                                  key={idx}
-                                  className={`rounded-lg p-2 text-[11px] ${
-                                    note.sender === currentUser.full_name
-                                      ? 'bg-blue-50 text-blue-900 ml-3 border border-blue-200/60'
-                                      : 'bg-amber-50 text-amber-900 mr-3 border border-amber-200/60'
-                                  }`}
-                                >
-                                  <div className="font-bold text-[10px] text-slate-600">
-                                    {note.sender === currentUser.full_name ? t('आपका जवाब', 'Your Reply') : `💬 ${note.sender}`}
+{/* Clean Discussion Card Button (Neeche popup kholega) */}
+{l.remarks && (() => {
+                            const notes = parseRemarksThread(l.remarks);
+                            const last = notes[notes.length - 1];
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReplyLeaveId(l.id);
+                                  setReplyLeaveText('');
+                                }}
+                                className="flex w-full items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50/90 p-2.5 text-left transition hover:bg-amber-100 active:scale-[0.98]"
+                              >
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-amber-900">
+                                      💬 Discussion ({notes.length})
+                                    </span>
                                   </div>
-                                  <p className="mt-0.5 break-words">{note.text}</p>
+                                  <p className="mt-0.5 text-xs font-semibold text-slate-800 truncate">
+                                    {last?.sender}: &ldquo;{last?.text}&rdquo;
+                                  </p>
                                 </div>
-                              ))}
-                            </div>
-                          )}
-
-                          {/* Reply Box when pending query exists */}
-                          {l.status === 'pending' && l.remarks && (
-                            <div className="pt-1">
-                              {replyLeaveId === l.id ? (
-                                <div className="space-y-2 rounded-xl border border-sky-200 bg-sky-50/70 p-2.5">
-                                  <label className="block text-[11px] font-bold text-sky-950">
-                                    {t('अपना जवाब लिखें:', 'Reply to Query:')}
-                                  </label>
-                                  <textarea
-                                    rows={2}
-                                    value={replyLeaveText}
-                                    onChange={(e) => setReplyLeaveText(e.target.value)}
-                                    placeholder={t('जैसे: सर इस वजह से छुट्टी चाहिए थी...', 'e.g. Sir, I need leave because...')}
-                                    className="w-full resize-none rounded-lg border border-slate-200 bg-white p-2 text-xs text-slate-900 outline-none focus:border-sky-500"
-                                  />
-                                  <div className="flex gap-2">
-                                    <button
-                                      type="button"
-                                      disabled={busy}
-                                      onClick={() => {
-                                        setReplyLeaveId(null);
-                                        setReplyLeaveText('');
-                                      }}
-                                      className="flex-1 rounded-lg border border-slate-200 bg-white py-1.5 text-xs font-semibold text-slate-600 active:scale-95"
-                                    >
-                                      {t('रद्द करें', 'Cancel')}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      disabled={busy || !replyLeaveText.trim()}
-                                      onClick={async () => {
-                                        setBusy(true);
-                                        const res = await replyLeaveRemarkAction(l.id, currentUser.id, replyLeaveText);
-                                        setBusy(false);
-                                        if (res?.error) {
-                                          setMessage({ type: 'err', text: res.error });
-                                        } else {
-                                          setMessage({ type: 'ok', text: t('जवाब भेज दिया गया!', 'Reply sent!') });
-                                          setReplyLeaveId(null);
-                                          setReplyLeaveText('');
-                                          router.refresh();
-                                        }
-                                      }}
-                                      className="flex-1 rounded-lg bg-sky-600 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-sky-700 active:scale-95 disabled:opacity-50"
-                                    >
-                                      {busy ? t('भेज रहे हैं...', 'Sending...') : t('जवाब भेजें', 'Send Reply')}
-                                    </button>
-                                  </div>
-                                </div>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setReplyLeaveId(l.id);
-                                    setReplyLeaveText('');
-                                  }}
-                                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900 shadow-2xs hover:bg-amber-100 transition active:scale-95"
-                                >
-                                  ↩ {t('जवाब दें (Reply)', 'Reply to Note')}
-                                </button>
-                              )}
-                            </div>
-                          )}
+                                <span className="shrink-0 rounded-lg bg-amber-600 px-2.5 py-1 text-[10px] font-bold text-white shadow-2xs">
+                                  {t('जवाब दें', 'Reply')}
+                                </span>
+                              </button>
+                            );
+                          })()}
 
                           {!l.reason && !l.remarks && l.status === 'pending' && (
                             <p className="text-[11px] text-slate-400">No additional remarks.</p>
@@ -900,6 +846,28 @@ export default function MobileStaffView({
                         {tl.reason && (
                           <div className="rounded-xl bg-slate-50 p-2.5 text-xs text-slate-700">
                             <strong className="text-slate-900">Reason:</strong> {tl.reason}
+                          </div>
+                        )}
+
+                        {/* Boss ya Staff ka discussion card me hi live dikhega */}
+                        {tl.remarks && (
+                          <div className="space-y-1.5 rounded-xl border border-slate-200/90 bg-slate-50/80 p-2.5">
+                            <p className="font-mono text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                              Discussion ({parseRemarksThread(tl.remarks).length})
+                            </p>
+                            {parseRemarksThread(tl.remarks).map((note, idx) => (
+                              <div key={idx} className="rounded-lg bg-white p-2 text-xs border border-slate-200/60 shadow-2xs">
+                                <div className="flex items-center justify-between text-[10px] font-bold text-slate-600">
+                                  <span>{note.sender}{note.role ? ` (${note.role})` : ''}</span>
+                                  {note.at && (
+                                    <span className="font-mono font-normal text-slate-400">
+                                      {new Date(note.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="mt-0.5 text-slate-800 break-words">{note.text}</p>
+                              </div>
+                            ))}
                           </div>
                         )}
 
@@ -1775,18 +1743,42 @@ export default function MobileStaffView({
                   )}
                 </div>
               ) : (
-                <textarea
-                  autoFocus
-                  rows={3}
-                  placeholder={
-                    actionCard.type === 'reject'
-                      ? t('रिजेक्ट करने की वजह लिखें...', 'Enter reason for rejection...')
-                      : t('संदेश या सवाल लिखें...', 'Write note or message for staff...')
-                  }
-                  value={actionInputText}
-                  onChange={(e) => setActionInputText(e.target.value)}
-                  className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 focus:bg-white"
-                />
+                <div className="space-y-2">
+                  {/* Pura previous thread Kiran Bhatt ko drawer me saaf dikhega */}
+                  {actionCard.type === 'note' && activeLeave.remarks && (
+                    <div className="max-h-40 overflow-y-auto space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-2.5 [scrollbar-width:thin]">
+                      <p className="font-mono text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                        Previous Discussion ({parseRemarksThread(activeLeave.remarks).length})
+                      </p>
+                      {parseRemarksThread(activeLeave.remarks).map((m, i) => (
+                        <div key={i} className="rounded-lg bg-white p-2 text-xs border border-slate-200 shadow-2xs">
+                          <div className="flex items-center justify-between text-[10px] font-bold text-slate-600">
+                            <span>{m.sender}{m.role ? ` (${m.role})` : ''}</span>
+                            {m.at && (
+                              <span className="font-mono font-normal text-slate-400">
+                                {new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-slate-800 break-words">{m.text}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <textarea
+                    autoFocus
+                    rows={3}
+                    placeholder={
+                      actionCard.type === 'reject'
+                        ? t('रिजेक्ट करने की वजह लिखें...', 'Enter reason for rejection...')
+                        : t('Sir ye Lovelesh ki hi engagement hai...', 'Write note or reply...')
+                    }
+                    value={actionInputText}
+                    onChange={(e) => setActionInputText(e.target.value)}
+                    className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 focus:bg-white"
+                  />
+                </div>
               )}
 
               {/* Bottom Actions */}
@@ -1885,10 +1877,136 @@ export default function MobileStaffView({
                     : t('Send Message', 'Send Message')}
                 </button>
               </div>
-      </div>
+              </div>
     </div>
   );
 })()}
+
+      {/* 💬 BOTTOM SHEET POPUP: LEAVE DISCUSSION & REPLY */}
+      {replyLeaveId && (() => {
+        const activeReplyLeave = myLeaves.find((l) => l.id === replyLeaveId);
+        const notes = parseRemarksThread(activeReplyLeave?.remarks);
+
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs transition-opacity duration-200 animate-in fade-in"
+            onClick={() => {
+              setReplyLeaveId(null);
+              setReplyLeaveText('');
+            }}
+          >
+            <div
+              className="flex max-h-[85vh] w-full max-w-md flex-col rounded-t-3xl border-t border-slate-200 bg-white p-5 shadow-2xl transition-all duration-300 space-y-3.5 animate-in slide-in-from-bottom duration-200"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Drag Pill */}
+              <div className="mx-auto h-1.5 w-12 shrink-0 rounded-full bg-slate-300" />
+
+              {/* Popup Header */}
+              <div className="flex shrink-0 items-start justify-between border-b border-slate-100 pb-2">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-100 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-900">
+                    💬 LEAVE DISCUSSION ({notes.length})
+                  </span>
+                  <h3 className="mt-1 text-sm font-bold text-slate-900">
+                    Leave · {activeReplyLeave ? formatLeaveDuration(activeReplyLeave) : ''}
+                  </h3>
+                  <p className="font-mono text-[10px] text-slate-500">
+                    {formatDate(activeReplyLeave?.start_date)}
+                    {activeReplyLeave?.end_date && activeReplyLeave.end_date !== activeReplyLeave.start_date
+                      ? ` → ${formatDate(activeReplyLeave.end_date)}`
+                      : ''}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReplyLeaveId(null);
+                    setReplyLeaveText('');
+                  }}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Scrollable Discussion Thread */}
+              <div className="flex-1 space-y-2 overflow-y-auto pr-0.5 max-h-56 [scrollbar-width:thin]">
+                {notes.map((note, idx) => {
+                  const isMe = note.sender === currentUser.full_name || note.sender_id === currentUser.id;
+                  return (
+                    <div
+                      key={idx}
+                      className={`rounded-xl p-2.5 text-xs shadow-2xs ${
+                        isMe
+                          ? 'ml-6 border border-emerald-200/80 bg-emerald-50 text-emerald-950'
+                          : 'mr-6 border border-amber-200/80 bg-amber-50 text-amber-950'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-[10px] font-bold text-slate-600 mb-1">
+                        <span>{isMe ? t('आप (You)', 'You') : `💬 ${note.sender}${note.role ? ` (${note.role})` : ''}`}</span>
+                        {note.at && (
+                          <span className="font-mono font-normal text-slate-400">
+                            {new Date(note.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        )}
+                      </div>
+                      <p className="font-medium break-words leading-relaxed">{note.text}</p>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Input Area */}
+              <div className="shrink-0 space-y-2.5 border-t border-slate-100 pt-2">
+                <textarea
+                  rows={2}
+                  autoFocus
+                  value={replyLeaveText}
+                  onChange={(e) => setReplyLeaveText(e.target.value)}
+                  placeholder={t('यहाँ अपना जवाब या वजह लिखें...', 'Type your reply or explanation here...')}
+                  className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-900 focus:bg-white"
+                />
+
+                <div className="flex gap-2.5">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setReplyLeaveId(null);
+                      setReplyLeaveText('');
+                    }}
+                    className="flex-1 rounded-xl border border-slate-200 bg-slate-100 py-3 text-xs font-bold text-slate-700 active:scale-95"
+                  >
+                    {t('रद्द करें', 'Cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || !replyLeaveText.trim()}
+                    onClick={async () => {
+                      if (!activeReplyLeave) return;
+                      setBusy(true);
+                      const res = await sendLeaveRemarkAction(activeReplyLeave.id, currentUser.id, replyLeaveText);
+                      setBusy(false);
+                      if (res?.error) {
+                        setMessage({ type: 'err', text: res.error });
+                      } else {
+                        setMessage({ type: 'ok', text: t('जवाब भेज दिया गया!', 'Reply sent!') });
+                        setReplyLeaveId(null);
+                        setReplyLeaveText('');
+                        router.refresh();
+                      }
+                    }}
+                    className="flex-1 rounded-xl bg-[#090D16] py-3 text-xs font-bold text-white shadow-2xs hover:bg-slate-800 active:scale-95 disabled:opacity-50"
+                  >
+                    {busy ? t('भेज रहे हैं...', 'Sending...') : t('जवाब भेजें', 'Send Reply')}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 </div>
 );
 }
