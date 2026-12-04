@@ -52,10 +52,16 @@ export default function MobileStaffView({
   const [confirmingUndoId, setConfirmingUndoId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  const pendingTeamRequests = (teamLeaveRequests || []).filter(
+  const [localTeamRequests, setLocalTeamRequests] = useState(teamLeaveRequests);
+
+  useEffect(() => {
+    setLocalTeamRequests(teamLeaveRequests);
+  }, [teamLeaveRequests]);
+
+  const pendingTeamRequests = (localTeamRequests || []).filter(
     (tl) => tl.manager_status === 'pending' || !tl.manager_status
   );
-  const reviewedTeamRequests = (teamLeaveRequests || []).filter(
+  const reviewedTeamRequests = (localTeamRequests || []).filter(
     (tl) => tl.manager_status && tl.manager_status !== 'pending'
   );
   // Supabase ke preferred_lang ke hisaab se default language set hogi
@@ -870,29 +876,40 @@ export default function MobileStaffView({
                                 {t('यह अर्ज़ी दोबारा Pending में आ जाएगी।', 'This request will become pending again.')}
                               </p>
                               <div className="flex gap-2 pt-1">
-                                <button
+                              <button
                                   type="button"
-                                  disabled={busy}
-                                  onClick={async () => {
-                                    setBusy(true);
-                                    const res = await undoManagerLeaveReviewAction(tl.id, currentUser.id);
-                                    setBusy(false);
+                                  onClick={() => {
+                                    const targetId = tl.id;
                                     setConfirmingUndoId(null);
-                                    if (res.error) {
-                                      setMessage({ type: 'err', text: res.error });
-                                    } else {
-                                      setMessage({
-                                        type: 'ok',
-                                        text: t(
-                                          'फैसला वापस ले लिया गया! अर्ज़ी दोबारा Pending में आ गई है।',
-                                          'Decision reverted! Leave is back in Pending.'
-                                        ),
-                                      });
-                                      setTeamApprovalTab('pending');
-                                      router.refresh();
-                                    }
+
+                                    // ⚡ Instant optimistic revert to Pending
+                                    setLocalTeamRequests((prev) =>
+                                      prev.map((item) =>
+                                        item.id === targetId
+                                          ? { ...item, manager_status: 'pending', status: 'pending', reviewed_by: null }
+                                          : item
+                                      )
+                                    );
+                                    setTeamApprovalTab('pending');
+                                    setMessage({
+                                      type: 'ok',
+                                      text: t(
+                                        'फैसला वापस ले लिया गया! अर्ज़ी दोबारा Pending में आ गई है।',
+                                        'Decision reverted! Leave is back in Pending.'
+                                      ),
+                                    });
+
+                                    // 🌐 Background sync
+                                    undoManagerLeaveReviewAction(targetId, currentUser.id).then((res) => {
+                                      if (res?.error) {
+                                        setLocalTeamRequests(teamLeaveRequests);
+                                        setMessage({ type: 'err', text: res.error });
+                                      } else {
+                                        router.refresh();
+                                      }
+                                    });
                                   }}
-                                  className="flex-1 rounded-lg bg-amber-600 py-1.5 text-center text-xs font-bold text-white shadow-2xs active:scale-95 disabled:opacity-50"
+                                  className="flex-1 rounded-lg bg-amber-600 py-1.5 text-center text-xs font-bold text-white shadow-2xs active:scale-95"
                                 >
                                   {t('हाँ, Undo करें', 'Yes, Undo')}
                                 </button>
@@ -1613,39 +1630,67 @@ export default function MobileStaffView({
 
                 <button
                   type="button"
-                  disabled={busy || (actionCard.type === 'reject' && !actionInputText.trim())}
-                  onClick={async () => {
+                  disabled={actionCard.type === 'reject' && !actionInputText.trim()}
+                  onClick={() => {
                     if (!activeLeave) return;
-                    setBusy(true);
-                    if (actionCard.type === 'approve') {
-                      const res = await managerReviewLeaveAction(activeLeave.id, currentUser.id, true);
-                      setBusy(false);
-                      if (res.error) setMessage({ type: 'err', text: res.error });
-                      else {
-                        setMessage({ type: 'ok', text: `Forwarded ${activeApplicant?.full_name}'s leave to MDO!` });
-                        setActionCard(null);
-                        router.refresh();
-                      }
-                    } else if (actionCard.type === 'reject') {
-                      const res = await managerReviewLeaveAction(activeLeave.id, currentUser.id, false, actionInputText.trim());
-                      setBusy(false);
-                      if (res.error) setMessage({ type: 'err', text: res.error });
-                      else {
-                        setMessage({ type: 'ok', text: `Rejected with note!` });
-                        setActionCard(null);
-                        setActionInputText('');
-                        router.refresh();
-                      }
+                    const targetId = activeLeave.id;
+                    const applicantName = activeApplicant?.full_name || 'Staff';
+                    const actionType = actionCard.type;
+                    const noteText = actionInputText.trim();
+
+                    // ⚡ 1. INSTANT CLOSE & OPTIMISTIC UPDATE (0ms DELAY)
+                    setActionCard(null);
+                    setActionInputText('');
+
+                    if (actionType === 'approve') {
+                      setLocalTeamRequests((prev) =>
+                        prev.map((item) =>
+                          item.id === targetId
+                            ? { ...item, manager_status: 'approved', manager_reviewed_at: new Date().toISOString() }
+                            : item
+                        )
+                      );
+                      setMessage({ type: 'ok', text: `Forwarded ${applicantName}'s leave to MDO!` });
+
+                      // 🌐 Background sync
+                      managerReviewLeaveAction(targetId, currentUser.id, true).then((res) => {
+                        if (res?.error) {
+                          setLocalTeamRequests(teamLeaveRequests);
+                          setMessage({ type: 'err', text: res.error });
+                        } else {
+                          router.refresh();
+                        }
+                      });
+                    } else if (actionType === 'reject') {
+                      setLocalTeamRequests((prev) =>
+                        prev.map((item) =>
+                          item.id === targetId
+                            ? { ...item, manager_status: 'rejected', status: 'rejected', remarks: noteText, manager_reviewed_at: new Date().toISOString() }
+                            : item
+                        )
+                      );
+                      setMessage({ type: 'ok', text: `Leave rejected with note!` });
+
+                      // 🌐 Background sync
+                      managerReviewLeaveAction(targetId, currentUser.id, false, noteText).then((res) => {
+                        if (res?.error) {
+                          setLocalTeamRequests(teamLeaveRequests);
+                          setMessage({ type: 'err', text: res.error });
+                        } else {
+                          router.refresh();
+                        }
+                      });
                     } else {
-                      const res = await sendLeaveRemarkAction(activeLeave.id, currentUser.id, actionInputText.trim());
-                      setBusy(false);
-                      if (res.error) setMessage({ type: 'err', text: res.error });
-                      else {
-                        setMessage({ type: 'ok', text: `Message sent to ${activeApplicant?.full_name}!` });
-                        setActionCard(null);
-                        setActionInputText('');
-                        router.refresh();
-                      }
+                      setMessage({ type: 'ok', text: `Message sent to ${applicantName}!` });
+
+                      // 🌐 Background sync
+                      sendLeaveRemarkAction(targetId, currentUser.id, noteText).then((res) => {
+                        if (res?.error) {
+                          setMessage({ type: 'err', text: res.error });
+                        } else {
+                          router.refresh();
+                        }
+                      });
                     }
                   }}
                   className={`flex-1 rounded-xl py-3 text-xs font-bold text-white shadow-2xs active:scale-95 disabled:opacity-50 ${
