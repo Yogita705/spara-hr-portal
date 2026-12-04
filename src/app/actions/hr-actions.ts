@@ -547,3 +547,62 @@ export async function managerReviewLeaveAction(
   revalidatePath('/dashboard');
   return { success: true };
 }
+
+export async function undoManagerLeaveReviewAction(
+  leaveId: string,
+  managerId: string,
+  reason?: string
+) {
+  const { data: manager } = await supabaseAdmin
+    .from('employees')
+    .select('full_name')
+    .eq('id', managerId)
+    .single();
+
+  // 1. Check current status & authority
+  const { data: leave } = await supabaseAdmin
+    .from('leave_requests')
+    .select('id, status, reviewed_by, user_id, start_date')
+    .eq('id', leaveId)
+    .eq('manager_id', managerId)
+    .single();
+
+  if (!leave) {
+    return { error: 'Leave request nahi mili ya aap authorized nahi hain.' };
+  }
+
+  // 2. Strict Check: Agar MDO/Boss ne already finalize kar diya hai to block karein
+  if (leave.status === 'approved') {
+    return { error: 'MDO/Boss ne finalize (Approve) kar diya hai. Ab direct undo nahi ho sakta.' };
+  }
+  if (leave.status === 'rejected' && leave.reviewed_by && leave.reviewed_by !== managerId) {
+    return { error: 'MDO/Boss ne reject kiya hai. Aap undo nahi kar sakte.' };
+  }
+
+  // 3. Status wapas Senior Pending par revert karein
+  const { error: updateErr } = await supabaseAdmin
+    .from('leave_requests')
+    .update({
+      manager_status: 'pending',
+      status: 'pending',
+      manager_reviewed_at: null,
+      reviewed_by: null,
+      reviewed_at: null,
+      remarks: reason ? `[Review Undone]: ${reason}` : null,
+    })
+    .eq('id', leaveId)
+    .eq('manager_id', managerId);
+
+  if (updateErr) return { error: updateErr.message };
+
+  // 4. Employee ko update bhejein
+  await supabaseAdmin.from('notifications').insert({
+    user_id: leave.user_id,
+    title: '⏳ Senior Decision Undone / Reverted',
+    message: `${manager?.full_name || 'Senior'} ne aapki ${leave.start_date} ki leave ka decision undo kar diya hai. Ab yeh dobara pending hai.`,
+  });
+
+  revalidatePath('/');
+  revalidatePath('/dashboard');
+  return { success: true };
+}

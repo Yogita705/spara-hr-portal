@@ -13,6 +13,7 @@ import {
   createStoreRequestAction,
   markNotificationsReadAction,
   managerReviewLeaveAction,
+  undoManagerLeaveReviewAction,
 } from '@/app/actions/hr-actions';
 import { logoutAction } from '@/app/actions/auth-actions';
 
@@ -44,6 +45,7 @@ export default function MobileStaffView({
   teamLeaveRequests?: any[];
 }) {
   const [activeTab, setActiveTab] = useState<'home' | 'leave' | 'advance' | 'store' | 'alerts'>('home');
+  const [teamApprovalTab, setTeamApprovalTab] = useState<'pending' | 'reviewed'>('pending');
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   // Supabase ke preferred_lang ke hisaab se default language set hogi
   const [lang, setLang] = useState<'hi' | 'en'>(currentUser.preferred_lang === 'en' ? 'en' : 'hi');
@@ -481,56 +483,163 @@ export default function MobileStaffView({
           </div>
         )}
 
-        {/* TEAM LEAVE APPROVAL BANNER (FOR REPORTING MANAGERS / SENIORS) */}
-        {teamLeaveRequests.length > 0 && (
-          <div className="rounded-2xl border-2 border-sky-400 bg-sky-50 p-4 shadow-sm">
-            <div className="mb-2 flex items-center gap-2 font-bold text-sky-950">
-              <Calendar className="h-5 w-5 text-sky-700" /> Team Leave Approval ({teamLeaveRequests.length})
-            </div>
-            {teamLeaveRequests.map((tl) => {
-              const app = Array.isArray(tl.applicant) ? tl.applicant[0] : tl.applicant;
-              return (
-                <div key={tl.id} className="mt-2 rounded-xl bg-white p-3 shadow-sm space-y-2">
-                  <p className="text-xs text-slate-800 leading-relaxed">
-                    <strong>{app?.full_name}</strong> ({app?.emp_code}) applied for{' '}
-                    <strong>{formatLeaveDuration(tl)}</strong> leave on{' '}
-                    <strong>{formatDate(tl.start_date)}</strong>
-                    {tl.end_date && tl.end_date !== tl.start_date ? ` → ${formatDate(tl.end_date)}` : ''}.
-                    {tl.reason ? ` Reason: ${tl.reason}` : ''}
-                  </p>
-                  <div className="flex gap-2">
-                    <button
-                      disabled={busy}
-                      onClick={async () => {
-                        setBusy(true);
-                        const res = await managerReviewLeaveAction(tl.id, currentUser.id, true);
-                        setBusy(false);
-                        setMessage(res.error ? { type: 'err', text: res.error } : { type: 'ok', text: `Forwarded ${app?.full_name}'s leave to MDO!` });
-                        router.refresh();
-                      }}
-                      className="flex-1 rounded-xl bg-emerald-600 py-2 text-xs font-bold text-white disabled:opacity-50"
-                    >
-                      Yes · Forward to MDO
-                    </button>
-                    <button
-                      disabled={busy}
-                      onClick={async () => {
-                        setBusy(true);
-                        const res = await managerReviewLeaveAction(tl.id, currentUser.id, false);
-                        setBusy(false);
-                        setMessage(res.error ? { type: 'err', text: res.error } : { type: 'ok', text: `Rejected ${app?.full_name}'s leave.` });
-                        router.refresh();
-                      }}
-                      className="flex-1 rounded-xl bg-rose-600 py-2 text-xs font-bold text-white disabled:opacity-50"
-                    >
-                      No · Reject
-                    </button>
-                  </div>
+        {/* TEAM LEAVE APPROVAL & DECISION HISTORY BANNER (FOR SENIORS) */}
+        {teamLeaveRequests.length > 0 && (() => {
+          const pendingTeamRequests = teamLeaveRequests.filter((tl) => tl.manager_status === 'pending' || !tl.manager_status);
+          const reviewedTeamRequests = teamLeaveRequests.filter((tl) => tl.manager_status && tl.manager_status !== 'pending');
+
+          return (
+            <div className="rounded-2xl border-2 border-sky-400 bg-sky-50/80 p-3.5 shadow-sm space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5 font-bold text-sky-950 text-xs">
+                  <Calendar className="h-4 w-4 text-sky-700" />
+                  <span>{t('टीम अप्रूवल डेस्क', 'Team Approval Desk')}</span>
                 </div>
-              );
-            })}
-          </div>
-        )}
+                
+                {/* Pending vs Reviewed Tab Switcher */}
+                <div className="flex rounded-lg border border-sky-200 bg-white p-0.5 text-[10px] font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setTeamApprovalTab('pending')}
+                    className={`rounded-md px-2 py-1 transition ${
+                      teamApprovalTab === 'pending' ? 'bg-sky-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {t('पेंडिंग', 'Pending')} ({pendingTeamRequests.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTeamApprovalTab('reviewed')}
+                    className={`rounded-md px-2 py-1 transition ${
+                      teamApprovalTab === 'reviewed' ? 'bg-sky-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {t('फैसले / Undo', 'Decisions')} ({reviewedTeamRequests.length})
+                  </button>
+                </div>
+              </div>
+
+              {/* 1. PENDING REQUESTS */}
+              {teamApprovalTab === 'pending' && (
+                <div className="space-y-2">
+                  {pendingTeamRequests.length === 0 ? (
+                    <p className="rounded-xl bg-white p-3 text-center text-xs text-slate-400">
+                      {t('कोई पेंडिंग अर्ज़ी नहीं है।', 'No pending leave approvals.')}
+                    </p>
+                  ) : (
+                    pendingTeamRequests.map((tl) => {
+                      const app = Array.isArray(tl.applicant) ? tl.applicant[0] : tl.applicant;
+                      return (
+                        <div key={tl.id} className="rounded-xl bg-white p-3 shadow-xs space-y-2">
+                          <p className="text-xs text-slate-800 leading-relaxed">
+                            <strong>{app?.full_name}</strong> ({app?.emp_code}) applied for{' '}
+                            <strong>{formatLeaveDuration(tl)}</strong> on{' '}
+                            <strong>{formatDate(tl.start_date)}</strong>
+                            {tl.end_date && tl.end_date !== tl.start_date ? ` → ${formatDate(tl.end_date)}` : ''}.
+                            {tl.reason ? ` Reason: ${tl.reason}` : ''}
+                          </p>
+                          <div className="flex gap-2">
+                            <button
+                              disabled={busy}
+                              onClick={async () => {
+                                setBusy(true);
+                                const res = await managerReviewLeaveAction(tl.id, currentUser.id, true);
+                                setBusy(false);
+                                setMessage(res.error ? { type: 'err', text: res.error } : { type: 'ok', text: `Forwarded ${app?.full_name}'s leave to MDO!` });
+                                router.refresh();
+                              }}
+                              className="flex-1 rounded-xl bg-emerald-600 py-2 text-xs font-bold text-white shadow-2xs active:scale-95 disabled:opacity-50"
+                            >
+                              Yes · Forward to MDO
+                            </button>
+                            <button
+                              disabled={busy}
+                              onClick={async () => {
+                                setBusy(true);
+                                const res = await managerReviewLeaveAction(tl.id, currentUser.id, false);
+                                setBusy(false);
+                                setMessage(res.error ? { type: 'err', text: res.error } : { type: 'ok', text: `Rejected ${app?.full_name}'s leave.` });
+                                router.refresh();
+                              }}
+                              className="flex-1 rounded-xl bg-rose-600 py-2 text-xs font-bold text-white shadow-2xs active:scale-95 disabled:opacity-50"
+                            >
+                              No · Reject
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+
+              {/* 2. DECISIONS HISTORY & UNDO */}
+              {teamApprovalTab === 'reviewed' && (
+                <div className="space-y-2">
+                  {reviewedTeamRequests.length === 0 ? (
+                    <p className="rounded-xl bg-white p-3 text-center text-xs text-slate-400">
+                      {t('कोई पिछला फैसला दर्ज नहीं है।', 'No past decisions found.')}
+                    </p>
+                  ) : (
+                    reviewedTeamRequests.map((tl) => {
+                      const app = Array.isArray(tl.applicant) ? tl.applicant[0] : tl.applicant;
+                      const canUndo = tl.status === 'pending' || (tl.status === 'rejected' && tl.reviewed_by === currentUser.id);
+
+                      return (
+                        <div key={tl.id} className="rounded-xl bg-white p-3 shadow-xs space-y-1.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <p className="text-xs font-bold text-slate-900">{app?.full_name} <span className="font-mono text-[10px] text-slate-400">({app?.emp_code})</span></p>
+                              <p className="font-mono text-[10px] text-slate-500">
+                                {formatDate(tl.start_date)} · {formatLeaveDuration(tl)}
+                              </p>
+                            </div>
+                            <span className={`rounded-md px-1.5 py-0.5 font-mono text-[9px] font-bold ${
+                              tl.manager_status === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                            }`}>
+                              {tl.manager_status === 'approved' ? '✓ SENT TO MDO' : '✕ DECLINED'}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center justify-between border-t border-slate-100 pt-2 text-[11px]">
+                            {canUndo ? (
+                              <button
+                                disabled={busy}
+                                onClick={async () => {
+                                  const reason = window.prompt(t('Undo karne ki wajah likhein (Optional):', 'Reason for undoing decision (Optional):'));
+                                  if (reason !== null) {
+                                    setBusy(true);
+                                    const res = await undoManagerLeaveReviewAction(tl.id, currentUser.id, reason);
+                                    setBusy(false);
+                                    if (res.error) setMessage({ type: 'err', text: res.error });
+                                    else {
+                                      setMessage({ type: 'ok', text: t('फैसला वापस ले लिया गया! Request दोबारा पेंडिंग है।', 'Decision undone! Request is pending again.') });
+                                      router.refresh();
+                                    }
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 font-bold text-amber-800 shadow-2xs transition active:scale-95 disabled:opacity-50"
+                              >
+                                ↩ {t('Undo / वापस लें', 'Undo Decision')}
+                              </button>
+                            ) : (
+                              <span className="font-mono text-[10px] text-slate-400">
+                                🔒 {t('Management finalize kar chuki hai (Locked)', 'Finalized by MDO (Locked)')}
+                              </span>
+                            )}
+                            <span className="font-mono text-[9px] text-slate-400">
+                              {tl.manager_reviewed_at ? formatDate(tl.manager_reviewed_at) : ''}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* GUARANTOR PERMISSION BANNER */}
         {guarantorRequests.length > 0 && (
