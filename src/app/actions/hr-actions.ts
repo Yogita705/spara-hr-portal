@@ -393,8 +393,19 @@ export async function sendLeaveRemarkAction(
     .eq('id', reviewerId)
     .single();
 
-    if (!reviewer || !['hr_mdo', 'boss', 'accounts'].includes(reviewer.role)) {
-    return { error: 'Only MDO or Boss can add remarks.' };
+  const { data: existingLeave } = await supabaseAdmin
+    .from('leave_requests')
+    .select('user_id, manager_id')
+    .eq('id', leaveId)
+    .single();
+
+  if (!existingLeave) return { error: 'Leave request not found.' };
+
+  const isManager = existingLeave.manager_id === reviewerId;
+  const isAuthorized = isManager || ['hr_mdo', 'boss', 'accounts'].includes(reviewer?.role || '');
+
+  if (!isAuthorized) {
+    return { error: 'You are not authorized to send remarks for this leave.' };
   }
 
   // Update remarks column
@@ -410,7 +421,7 @@ export async function sendLeaveRemarkAction(
   // Send direct alert to employee mobile view
   await supabaseAdmin.from('notifications').insert({
     user_id: leave.user_id,
-    title: `💬 Office Se Message Aaya Hai (${reviewer.full_name})`,
+    title: `💬 Office Se Message Aaya Hai (${reviewer?.full_name || 'Senior'})`,
     message: `Aapki leave ke baare me: "${remark}"`,
   });
 

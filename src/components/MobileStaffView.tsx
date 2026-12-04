@@ -14,6 +14,7 @@ import {
   markNotificationsReadAction,
   managerReviewLeaveAction,
   undoManagerLeaveReviewAction,
+  sendLeaveRemarkAction,
 } from '@/app/actions/hr-actions';
 import { logoutAction } from '@/app/actions/auth-actions';
 
@@ -46,7 +47,8 @@ export default function MobileStaffView({
 }) {
   const [activeTab, setActiveTab] = useState<'home' | 'leave' | 'advance' | 'store' | 'alerts' | 'approvals'>('home');
   const [teamApprovalTab, setTeamApprovalTab] = useState<'pending' | 'reviewed'>('pending');
-  const [seniorNotes, setSeniorNotes] = useState<Record<string, string>>({});
+  const [actionCard, setActionCard] = useState<{ id: string; type: 'reject' | 'note' } | null>(null);
+  const [actionInputText, setActionInputText] = useState('');
   const [confirmingUndoId, setConfirmingUndoId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -751,7 +753,6 @@ export default function MobileStaffView({
                 ) : (
                   pendingTeamRequests.map((tl) => {
                     const app = Array.isArray(tl.applicant) ? tl.applicant[0] : tl.applicant;
-                    const note = seniorNotes[tl.id] || '';
 
                     return (
                       <div key={tl.id} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs space-y-3">
@@ -777,52 +778,117 @@ export default function MobileStaffView({
                           </div>
                         )}
 
-                        {/* Note Input */}
-                        <div>
-                          <input
-                            type="text"
-                            placeholder={t('नोट / वजह लिखें (Optional)...', 'Add a remark / note (Optional)...')}
-                            value={note}
-                            onChange={(e) => setSeniorNotes({ ...seniorNotes, [tl.id]: e.target.value })}
-                            className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-900 outline-none focus:border-slate-900 focus:bg-white"
-                          />
-                        </div>
-
-                        {/* Action Buttons */}
-                        <div className="flex gap-2 pt-1">
-                          <button
-                            disabled={busy}
-                            onClick={async () => {
-                              setBusy(true);
-                              const res = await managerReviewLeaveAction(tl.id, currentUser.id, true, note);
-                              setBusy(false);
-                              if (res.error) setMessage({ type: 'err', text: res.error });
-                              else {
-                                setMessage({ type: 'ok', text: `Forwarded ${app?.full_name}'s leave to MDO!` });
-                                router.refresh();
+                        {/* IN-CARD ACTION BOX (REJECT WITH NOTE OR STANDALONE NOTE) */}
+                        {actionCard?.id === tl.id ? (
+                          <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2">
+                            <p className="text-[11px] font-bold text-slate-800">
+                              {actionCard?.type === 'reject'
+                                ? `❌ Rejection Note for ${app?.full_name}:`
+                                : `💬 Message/Query for ${app?.full_name}:`}
+                            </p>
+                            <input
+                              type="text"
+                              autoFocus
+                              placeholder={
+                                actionCard?.type === 'reject'
+                                  ? 'Enter reason for rejection...'
+                                  : 'Write note or message for staff...'
                               }
-                            }}
-                            className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white shadow-2xs active:scale-95 disabled:opacity-50"
-                          >
-                            ✓ {t('Approve (MDO को भेजें)', 'Approve')}
-                          </button>
-                          <button
-                            disabled={busy}
-                            onClick={async () => {
-                              setBusy(true);
-                              const res = await managerReviewLeaveAction(tl.id, currentUser.id, false, note);
-                              setBusy(false);
-                              if (res.error) setMessage({ type: 'err', text: res.error });
-                              else {
-                                setMessage({ type: 'ok', text: `Rejected ${app?.full_name}'s leave.` });
-                                router.refresh();
-                              }
-                            }}
-                            className="flex-1 rounded-xl bg-rose-600 py-2.5 text-xs font-bold text-white shadow-2xs active:scale-95 disabled:opacity-50"
-                          >
-                            ✕ {t('Reject करें', 'Reject')}
-                          </button>
-                        </div>
+                              value={actionInputText}
+                              onChange={(e) => setActionInputText(e.target.value)}
+                              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-slate-900"
+                            />
+                            <div className="flex gap-2 pt-0.5">
+                              <button
+                                type="button"
+                                disabled={busy || (actionCard?.type === 'reject' && !actionInputText.trim())}
+                                onClick={async () => {
+                                  setBusy(true);
+                                  if (actionCard?.type === 'reject') {
+                                    const res = await managerReviewLeaveAction(tl.id, currentUser.id, false, actionInputText.trim());
+                                    setBusy(false);
+                                    if (res.error) setMessage({ type: 'err', text: res.error });
+                                    else {
+                                      setMessage({ type: 'ok', text: `Rejected with note!` });
+                                      setActionCard(null);
+                                      setActionInputText('');
+                                      router.refresh();
+                                    }
+                                  } else {
+                                    const res = await sendLeaveRemarkAction(tl.id, currentUser.id, actionInputText.trim());
+                                    setBusy(false);
+                                    if (res.error) setMessage({ type: 'err', text: res.error });
+                                    else {
+                                      setMessage({ type: 'ok', text: `Message sent to ${app?.full_name}!` });
+                                      setActionCard(null);
+                                      setActionInputText('');
+                                      router.refresh();
+                                    }
+                                  }
+                                }}
+                                className={`flex-1 rounded-lg py-1.5 text-center text-xs font-bold text-white shadow-2xs active:scale-95 disabled:opacity-50 ${
+                                  actionCard?.type === 'reject' ? 'bg-rose-600' : 'bg-[#090D16]'
+                                }`}
+                              >
+                                {actionCard?.type === 'reject' ? 'Confirm Reject' : 'Send Message'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => {
+                                  setActionCard(null);
+                                  setActionInputText('');
+                                }}
+                                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 active:scale-95"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          /* 3 CLEAN DASHBOARD-STYLE ACTION BUTTONS */
+                          <div className="grid grid-cols-3 gap-2 pt-1">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={async () => {
+                                setBusy(true);
+                                const res = await managerReviewLeaveAction(tl.id, currentUser.id, true);
+                                setBusy(false);
+                                if (res.error) setMessage({ type: 'err', text: res.error });
+                                else {
+                                  setMessage({ type: 'ok', text: `Forwarded ${app?.full_name}'s leave to MDO!` });
+                                  router.refresh();
+                                }
+                              }}
+                              className="rounded-xl bg-emerald-600 py-2 text-center text-xs font-bold text-white shadow-2xs active:scale-95 disabled:opacity-50"
+                            >
+                              ✓ Approve
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => {
+                                setActionCard({ id: tl.id, type: 'reject' });
+                                setActionInputText('');
+                              }}
+                              className="rounded-xl bg-rose-600 py-2 text-center text-xs font-bold text-white shadow-2xs active:scale-95 disabled:opacity-50"
+                            >
+                              ✕ Reject
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => {
+                                setActionCard({ id: tl.id, type: 'note' });
+                                setActionInputText('');
+                              }}
+                              className="rounded-xl border border-slate-200 bg-slate-50 py-2 text-center text-xs font-bold text-slate-700 shadow-2xs active:scale-95 hover:bg-slate-100"
+                            >
+                              💬 Note
+                            </button>
+                          </div>
+                        )}
                       </div>
                     );
                   })
