@@ -50,6 +50,7 @@ export default function MobileStaffView({
   const [actionCard, setActionCard] = useState<{ id: string; type: 'approve' | 'reject' | 'note' } | null>(null);
   const [actionInputText, setActionInputText] = useState('');
   const [confirmingUndoId, setConfirmingUndoId] = useState<string | null>(null);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const [localTeamRequests, setLocalTeamRequests] = useState(teamLeaveRequests);
@@ -450,11 +451,13 @@ export default function MobileStaffView({
             </button>
 
             <button
-              onClick={() => logoutAction()}
-              className="rounded-lg border border-zinc-800 bg-zinc-900/90 p-2 text-zinc-400 transition hover:text-rose-400 active:scale-95"
-              title="Logout"
+              type="button"
+              onClick={() => setShowLogoutConfirm(true)}
+              className="flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2 py-1.5 text-rose-400 transition hover:bg-rose-500/20 active:scale-95"
+              title={t('लॉगआउट', 'Logout')}
             >
-              <LogOut className="h-4 w-4" />
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="font-mono text-[10px] font-bold tracking-tight">{t('लॉगआउट', 'Exit')}</span>
             </button>
           </div>
         </div>
@@ -1528,7 +1531,63 @@ export default function MobileStaffView({
         </div>
         </nav>
 
-{/* HIGH-END MOBILE BOTTOM SHEET ACTION DRAWER */}
+      {/* ON-SCREEN LOGOUT CONFIRMATION MODAL */}
+      {showLogoutConfirm && (
+        <div 
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 animate-in fade-in duration-150"
+          onClick={() => setShowLogoutConfirm(false)}
+        >
+          <div 
+            className="w-full max-w-md rounded-t-3xl sm:rounded-2xl border-t sm:border border-slate-200 bg-white p-5 shadow-2xl animate-in slide-in-from-bottom duration-200 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Pull Bar */}
+            <div className="mx-auto h-1.5 w-12 rounded-full bg-slate-300 sm:hidden" />
+
+            <div className="flex items-start gap-3.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
+                <LogOut className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold text-slate-900">
+                  {t('लॉगआउट करना चाहते हैं?', 'Are you sure you want to log out?')}
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500 truncate">
+                  {currentUser.full_name} ({currentUser.emp_code})
+                </p>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed">
+              {t(
+                'लॉगआउट करने के बाद दोबारा लॉगिन करने के लिए आपको अपना फोन नंबर / कोड दर्ज करना होगा।',
+                'You will need to sign in again to view your leaves, advance requests and alerts.'
+              )}
+            </p>
+
+            <div className="flex gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowLogoutConfirm(false)}
+                className="flex-1 rounded-xl border border-slate-200 bg-slate-100 py-3 text-xs font-bold text-slate-700 active:scale-95 transition"
+              >
+                {t('रद्द करें', 'Cancel')}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => logoutAction()}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 py-3 text-xs font-bold text-white shadow-2xs active:scale-95 hover:bg-rose-700 transition"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>{t('हाँ, लॉगआउट करें', 'Log Out')}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* HIGH-END MOBILE BOTTOM SHEET ACTION DRAWER */}
 {actionCard && (() => {
   const activeLeave = (teamLeaveRequests || []).find((tl) => tl.id === actionCard.id);
   const activeApplicant = Array.isArray(activeLeave?.applicant) ? activeLeave?.applicant[0] : activeLeave?.applicant;
