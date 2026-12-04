@@ -3,6 +3,25 @@
 import { revalidatePath } from 'next/cache';
 import { supabaseAdmin } from '@/lib/supabase/server';
 
+async function notifyAdminLiveFeed() {
+  try {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !key) return;
+    await fetch(`${url}/realtime/v1/api/broadcast`, {
+      method: 'POST',
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        messages: [{ topic: 'admin-live-feed', event: 'refresh', payload: {} }],
+      }),
+    });
+  } catch {}
+}
+
 export async function applyLeaveAction(formData: {
   userId: string;
   type: 'full_day' | 'half_day' | 'short_leave';
@@ -55,6 +74,7 @@ export async function applyLeaveAction(formData: {
   }
   revalidatePath('/');
   revalidatePath('/dashboard');
+  await notifyAdminLiveFeed();
   return { success: true };
 }
 
@@ -159,6 +179,7 @@ export async function applyAdvanceAction(formData: {
   if (error) return { error: error.message };
   revalidatePath('/');
   revalidatePath('/dashboard');
+  await notifyAdminLiveFeed();
   return { success: true, advanceId: data };
 }
 
@@ -176,6 +197,7 @@ export async function respondGuarantorAction(
   if (error) return { error: error.message };
   revalidatePath('/');
   revalidatePath('/dashboard');
+  await notifyAdminLiveFeed();
   return { success: true };
 }
 
@@ -284,6 +306,7 @@ export async function createStoreRequestAction(formData: {
   if (error) return { error: error.message };
   revalidatePath('/');
   revalidatePath('/dashboard');
+  await notifyAdminLiveFeed();
   return { success: true };
 }
 
@@ -556,6 +579,7 @@ export async function managerReviewLeaveAction(
 
   revalidatePath('/');
   revalidatePath('/dashboard');
+  await notifyAdminLiveFeed();
   return { success: true };
 }
 

@@ -155,8 +155,9 @@ export default function AdminDashboard({
         timer = setTimeout(() => router.refresh(), 800);
       };
       const channel = supabase
-        .channel('admin-live-feed')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'leave_requests' }, triggerRefresh)
+      .channel('admin-live-feed')
+      .on('broadcast', { event: 'refresh' }, triggerRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'leave_requests' }, triggerRefresh)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'advance_requests' }, triggerRefresh)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'store_requests' }, triggerRefresh)
         .subscribe();
