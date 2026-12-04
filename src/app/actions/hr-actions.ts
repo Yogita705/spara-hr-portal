@@ -49,8 +49,8 @@ export async function applyLeaveAction(formData: {
   if (applicant?.reporting_manager_id) {
     await supabaseAdmin.from('notifications').insert({
       user_id: applicant.reporting_manager_id,
-      title: '📋 Team Leave Approval Needed',
-      message: `${applicant.full_name} ne ${formData.daysCount} din ki leave apply ki hai (${formData.startDate}). Kripya Yes/No karein.`,
+      title: '📋 Team Leave Approval Required',
+      message: `${applicant.full_name} has requested ${formData.daysCount} day(s) leave (${formData.startDate}). Please review and take action.`,
     });
   }
   revalidatePath('/');

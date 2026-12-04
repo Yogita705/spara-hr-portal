@@ -47,6 +47,7 @@ export default function MobileStaffView({
   const [activeTab, setActiveTab] = useState<'home' | 'leave' | 'advance' | 'store' | 'alerts' | 'approvals'>('home');
   const [teamApprovalTab, setTeamApprovalTab] = useState<'pending' | 'reviewed'>('pending');
   const [seniorNotes, setSeniorNotes] = useState<Record<string, string>>({});
+  const [confirmingUndoId, setConfirmingUndoId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const pendingTeamRequests = (teamLeaveRequests || []).filter(
@@ -868,45 +869,68 @@ export default function MobileStaffView({
                           </p>
                         )}
 
-                        {/* FLOW: UNDO BUTTON WITH ON-SCREEN CONFIRMATION */}
-                        <div className="flex items-center justify-between border-t border-slate-100 pt-2">
-                          <button
-                            disabled={busy}
-                            onClick={async () => {
-                              const confirmed = window.confirm(
-                                t(
-                                  'क्या आप वाकई यह फैसला वापस (Undo) लेना चाहते हैं? यह अर्ज़ी दोबारा Pending हो जाएगी।',
-                                  'Are you sure you want to undo this decision? This request will become pending again.'
-                                )
-                              );
-                              if (!confirmed) return;
+                        {/* FLOW: MODERN IN-APP CONFIRMATION (NO BROWSER POPUP) */}
+                        <div className="border-t border-slate-100 pt-2">
+                          {confirmingUndoId === tl.id ? (
+                            <div className="rounded-xl border border-amber-300 bg-amber-50/90 p-2.5 space-y-2">
+                              <p className="text-xs font-bold text-amber-950">
+                                ⚠️ {t('क्या आप वाकई फैसला वापस (Undo) लेना चाहते हैं?', 'Are you sure you want to undo this decision?')}
+                              </p>
+                              <p className="text-[11px] text-amber-800 leading-tight">
+                                {t('यह अर्ज़ी दोबारा Pending में आ जाएगी।', 'This request will become pending again.')}
+                              </p>
+                              <div className="flex gap-2 pt-1">
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={async () => {
+                                    setBusy(true);
+                                    const res = await undoManagerLeaveReviewAction(tl.id, currentUser.id);
+                                    setBusy(false);
+                                    setConfirmingUndoId(null);
+                                    if (res.error) {
+                                      setMessage({ type: 'err', text: res.error });
+                                    } else {
+                                      setMessage({
+                                        type: 'ok',
+                                        text: t(
+                                          'फैसला वापस ले लिया गया! अर्ज़ी दोबारा Pending में आ गई है।',
+                                          'Decision reverted! Leave is back in Pending.'
+                                        ),
+                                      });
+                                      setTeamApprovalTab('pending');
+                                      router.refresh();
+                                    }
+                                  }}
+                                  className="flex-1 rounded-lg bg-amber-600 py-1.5 text-center text-xs font-bold text-white shadow-2xs active:scale-95 disabled:opacity-50"
+                                >
+                                  {t('हाँ, Undo करें', 'Yes, Undo')}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => setConfirmingUndoId(null)}
+                                  className="flex-1 rounded-lg border border-slate-200 bg-white py-1.5 text-center text-xs font-semibold text-slate-700 shadow-2xs active:scale-95"
+                                >
+                                  {t('रद्द करें', 'Cancel')}
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-between">
+                              <button
+                                type="button"
+                                onClick={() => setConfirmingUndoId(tl.id)}
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 shadow-2xs transition active:scale-95"
+                              >
+                                ↩ {t('Undo (वापस Pending में भेजें)', 'Undo to Pending')}
+                              </button>
 
-                              setBusy(true);
-                              const res = await undoManagerLeaveReviewAction(tl.id, currentUser.id);
-                              setBusy(false);
-                              if (res.error) {
-                                setMessage({ type: 'err', text: res.error });
-                              } else {
-                                setMessage({
-                                  type: 'ok',
-                                  text: t(
-                                    'फैसला वापस ले लिया गया! यह अर्ज़ी अब Pending में है, अपनी मर्ज़ी से Note डालकर Approve या Reject करें।',
-                                    'Decision reverted! Leave is back in Pending.'
-                                  ),
-                                });
-                                // Automatically switch to Pending tab so senior can decide!
-                                setTeamApprovalTab('pending');
-                                router.refresh();
-                              }
-                            }}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 shadow-2xs transition active:scale-95 disabled:opacity-50"
-                          >
-                            ↩ {t('Undo (वापस Pending में भेजें)', 'Undo to Pending')}
-                          </button>
-
-                          <span className="font-mono text-[9px] text-slate-400">
-                            {tl.manager_reviewed_at ? formatDate(tl.manager_reviewed_at) : ''}
-                          </span>
+                              <span className="font-mono text-[9px] text-slate-400">
+                                {tl.manager_reviewed_at ? formatDate(tl.manager_reviewed_at) : ''}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       </div>
                     );
