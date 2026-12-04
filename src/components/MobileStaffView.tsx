@@ -868,11 +868,19 @@ export default function MobileStaffView({
                           </p>
                         )}
 
-                        {/* FLOW: UNDO BUTTON (REVERTS TO PENDING & FLIPS TO PENDING TAB) */}
+                        {/* FLOW: UNDO BUTTON WITH ON-SCREEN CONFIRMATION */}
                         <div className="flex items-center justify-between border-t border-slate-100 pt-2">
                           <button
                             disabled={busy}
                             onClick={async () => {
+                              const confirmed = window.confirm(
+                                t(
+                                  'क्या आप वाकई यह फैसला वापस (Undo) लेना चाहते हैं? यह अर्ज़ी दोबारा Pending हो जाएगी।',
+                                  'Are you sure you want to undo this decision? This request will become pending again.'
+                                )
+                              );
+                              if (!confirmed) return;
+
                               setBusy(true);
                               const res = await undoManagerLeaveReviewAction(tl.id, currentUser.id);
                               setBusy(false);
