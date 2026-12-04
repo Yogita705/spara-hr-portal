@@ -494,14 +494,6 @@ export default function AdminDashboard({
     })
     .sort((a, b) => (leavePriority[a.status] ?? 9) - (leavePriority[b.status] ?? 9));
 
-  // Background refresh every 10s
-  useEffect(() => {
-    const interval = setInterval(() => {
-      router.refresh();
-    }, 10000);
-    return () => clearInterval(interval);
-  }, [router]);
-
   // Tab Title Alert
   const totalPending = pendingLeavesCount + actionAdvancesCount + actionStoreCount;
   useEffect(() => {

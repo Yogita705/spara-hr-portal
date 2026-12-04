@@ -230,14 +230,6 @@ export default function MobileStaffView({
     } catch {}
   };
 
-  // 2. Auto-sync background updates every 8 seconds (no manual refresh needed)
-  useEffect(() => {
-    const timer = setInterval(() => {
-      router.refresh();
-    }, 8000);
-    return () => clearInterval(timer);
-  }, [router]);
-
   // 3. App Icon Badge Count + Hindi Voice Detection
   const prevNotifCount = useRef(notifications.length);
   const prevGuarantorCount = useRef(guarantorRequests.length);
