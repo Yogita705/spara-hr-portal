@@ -418,7 +418,7 @@ export async function sendLeaveRemarkAction(
 
   const { data: existingLeave } = await supabaseAdmin
     .from('leave_requests')
-    .select('user_id, manager_id')
+    .select('user_id, manager_id, remarks')
     .eq('id', leaveId)
     .single();
 
@@ -431,10 +431,26 @@ export async function sendLeaveRemarkAction(
     return { error: 'You are not authorized to send remarks for this leave.' };
   }
 
-  // Update remarks column
+  // Thread history build karein
+  let thread: Array<{ sender: string; text: string; at?: string }> = [];
+  if (existingLeave.remarks) {
+    try {
+      const p = JSON.parse(existingLeave.remarks);
+      if (Array.isArray(p)) thread = p;
+      else thread = [{ sender: 'Office', text: String(existingLeave.remarks), at: new Date().toISOString() }];
+    } catch {
+      thread = [{ sender: 'Office', text: String(existingLeave.remarks), at: new Date().toISOString() }];
+    }
+  }
+  thread.push({
+    sender: reviewer?.full_name || 'Management',
+    text: remark.trim(),
+    at: new Date().toISOString(),
+  });
+
   const { data: leave, error } = await supabaseAdmin
     .from('leave_requests')
-    .update({ remarks: remark })
+    .update({ remarks: JSON.stringify(thread) })
     .eq('id', leaveId)
     .select('user_id')
     .single();
@@ -445,11 +461,74 @@ export async function sendLeaveRemarkAction(
   await supabaseAdmin.from('notifications').insert({
     user_id: leave.user_id,
     title: `💬 Office Se Message Aaya Hai (${reviewer?.full_name || 'Senior'})`,
-    message: `Aapki leave ke baare me: "${remark}"`,
+    message: `Aapki leave ke baare me poochha gaya hai: "${remark.trim()}"`,
   });
 
   revalidatePath('/dashboard');
   revalidatePath('/');
+  return { success: true };
+}
+
+export async function replyLeaveRemarkAction(
+  leaveId: string,
+  userId: string,
+  replyText: string
+) {
+  if (!replyText?.trim()) return { error: 'Kripya apna jawab likhein.' };
+
+  const { data: sender } = await supabaseAdmin
+    .from('employees')
+    .select('full_name')
+    .eq('id', userId)
+    .single();
+
+  const { data: leave } = await supabaseAdmin
+    .from('leave_requests')
+    .select('user_id, manager_id, remarks, start_date')
+    .eq('id', leaveId)
+    .single();
+
+  if (!leave) return { error: 'Leave request nahi mili.' };
+  if (leave.user_id !== userId) {
+    return { error: 'Aap sirf apni leave par hi reply kar sakte hain.' };
+  }
+
+  let thread: Array<{ sender: string; text: string; at?: string }> = [];
+  if (leave.remarks) {
+    try {
+      const p = JSON.parse(leave.remarks);
+      if (Array.isArray(p)) thread = p;
+      else thread = [{ sender: 'Office', text: String(leave.remarks), at: new Date().toISOString() }];
+    } catch {
+      thread = [{ sender: 'Office', text: String(leave.remarks), at: new Date().toISOString() }];
+    }
+  }
+
+  thread.push({
+    sender: sender?.full_name || 'Staff',
+    text: replyText.trim(),
+    at: new Date().toISOString(),
+  });
+
+  const { error } = await supabaseAdmin
+    .from('leave_requests')
+    .update({ remarks: JSON.stringify(thread) })
+    .eq('id', leaveId);
+
+  if (error) return { error: error.message };
+
+  // Agar reporting manager hai toh unko notification bhejein
+  if (leave.manager_id) {
+    await supabaseAdmin.from('notifications').insert({
+      user_id: leave.manager_id,
+      title: `💬 Leave Query Ka Jawab Aaya: ${sender?.full_name || 'Staff'}`,
+      message: `${sender?.full_name} ne leave (${leave.start_date}) par jawab diya: "${replyText.trim()}"`,
+    });
+  }
+
+  revalidatePath('/');
+  revalidatePath('/dashboard');
+  await notifyAdminLiveFeed();
   return { success: true };
 }
 export async function revertLeaveApprovalAction(

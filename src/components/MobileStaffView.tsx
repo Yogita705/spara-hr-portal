@@ -15,6 +15,7 @@ import {
   managerReviewLeaveAction,
   undoManagerLeaveReviewAction,
   sendLeaveRemarkAction,
+  replyLeaveRemarkAction,
 } from '@/app/actions/hr-actions';
 import { logoutAction } from '@/app/actions/auth-actions';
 import { createClient } from '@/lib/supabase/client';
@@ -51,6 +52,17 @@ export default function MobileStaffView({
   const [actionCard, setActionCard] = useState<{ id: string; type: 'approve' | 'reject' | 'note' } | null>(null);
   const [actionInputText, setActionInputText] = useState('');
   const [confirmingUndoId, setConfirmingUndoId] = useState<string | null>(null);
+  const [replyLeaveId, setReplyLeaveId] = useState<string | null>(null);
+  const [replyLeaveText, setReplyLeaveText] = useState('');
+
+  const parseRemarksThread = (raw?: string | null): Array<{ sender: string; text: string; at?: string }> => {
+    if (!raw) return [];
+    try {
+      const p = JSON.parse(raw);
+      if (Array.isArray(p)) return p;
+    } catch {}
+    return [{ sender: 'Office', text: String(raw) }];
+  };
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -681,10 +693,89 @@ export default function MobileStaffView({
                             <p className="text-slate-700 break-words">{l.reason}</p>
                           )}
                           {l.remarks && (
-                            <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-900">
-                              💬 {l.remarks}
-                            </p>
+                            <div className="space-y-1.5">
+                              {parseRemarksThread(l.remarks).map((note, idx) => (
+                                <div
+                                  key={idx}
+                                  className={`rounded-lg p-2 text-[11px] ${
+                                    note.sender === currentUser.full_name
+                                      ? 'bg-blue-50 text-blue-900 ml-3 border border-blue-200/60'
+                                      : 'bg-amber-50 text-amber-900 mr-3 border border-amber-200/60'
+                                  }`}
+                                >
+                                  <div className="font-bold text-[10px] text-slate-600">
+                                    {note.sender === currentUser.full_name ? t('आपका जवाब', 'Your Reply') : `💬 ${note.sender}`}
+                                  </div>
+                                  <p className="mt-0.5 break-words">{note.text}</p>
+                                </div>
+                              ))}
+                            </div>
                           )}
+
+                          {/* Reply Box when pending query exists */}
+                          {l.status === 'pending' && l.remarks && (
+                            <div className="pt-1">
+                              {replyLeaveId === l.id ? (
+                                <div className="space-y-2 rounded-xl border border-sky-200 bg-sky-50/70 p-2.5">
+                                  <label className="block text-[11px] font-bold text-sky-950">
+                                    {t('अपना जवाब लिखें:', 'Reply to Query:')}
+                                  </label>
+                                  <textarea
+                                    rows={2}
+                                    value={replyLeaveText}
+                                    onChange={(e) => setReplyLeaveText(e.target.value)}
+                                    placeholder={t('जैसे: सर इस वजह से छुट्टी चाहिए थी...', 'e.g. Sir, I need leave because...')}
+                                    className="w-full resize-none rounded-lg border border-slate-200 bg-white p-2 text-xs text-slate-900 outline-none focus:border-sky-500"
+                                  />
+                                  <div className="flex gap-2">
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={() => {
+                                        setReplyLeaveId(null);
+                                        setReplyLeaveText('');
+                                      }}
+                                      className="flex-1 rounded-lg border border-slate-200 bg-white py-1.5 text-xs font-semibold text-slate-600 active:scale-95"
+                                    >
+                                      {t('रद्द करें', 'Cancel')}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={busy || !replyLeaveText.trim()}
+                                      onClick={async () => {
+                                        setBusy(true);
+                                        const res = await replyLeaveRemarkAction(l.id, currentUser.id, replyLeaveText);
+                                        setBusy(false);
+                                        if (res?.error) {
+                                          setMessage({ type: 'err', text: res.error });
+                                        } else {
+                                          setMessage({ type: 'ok', text: t('जवाब भेज दिया गया!', 'Reply sent!') });
+                                          setReplyLeaveId(null);
+                                          setReplyLeaveText('');
+                                          router.refresh();
+                                        }
+                                      }}
+                                      className="flex-1 rounded-lg bg-sky-600 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-sky-700 active:scale-95 disabled:opacity-50"
+                                    >
+                                      {busy ? t('भेज रहे हैं...', 'Sending...') : t('जवाब भेजें', 'Send Reply')}
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setReplyLeaveId(l.id);
+                                    setReplyLeaveText('');
+                                  }}
+                                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900 shadow-2xs hover:bg-amber-100 transition active:scale-95"
+                                >
+                                  ↩ {t('जवाब दें (Reply)', 'Reply to Note')}
+                                </button>
+                              )}
+                            </div>
+                          )}
+
                           {!l.reason && !l.remarks && l.status === 'pending' && (
                             <p className="text-[11px] text-slate-400">No additional remarks.</p>
                           )}
