@@ -39,7 +39,9 @@ import {
   createStoreRequestAction,
   respondGuarantorAction,
   managerReviewLeaveAction,
+  getLeaveAttachmentAction,
 } from '@/app/actions/hr-actions';
+import { createClient } from '@/lib/supabase/client';
 import { RotateCcw } from 'lucide-react';
 import { logoutAction } from '@/app/actions/auth-actions';
 
@@ -143,7 +145,61 @@ export default function AdminDashboard({
         .slice(0, 7)
     : [];
 
-  const router = useRouter();
+    const router = useRouter();
+
+    useEffect(() => {
+      const supabase = createClient();
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const triggerRefresh = () => {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => router.refresh(), 800);
+      };
+      const channel = supabase
+        .channel('admin-live-feed')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'leave_requests' }, triggerRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'advance_requests' }, triggerRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'store_requests' }, triggerRefresh)
+        .subscribe();
+      return () => {
+        if (timer) clearTimeout(timer);
+        supabase.removeChannel(channel);
+      };
+    }, [router]);
+  
+    const openLeaveAttachment = async (leaveId: string, initialRaw?: string | null) => {
+      try {
+        let raw = initialRaw;
+        if (raw === '__LAZY__') {
+          const res = await getLeaveAttachmentAction(leaveId);
+          if (res?.error || !res?.attachmentUrl) {
+            alert(res?.error || 'Attachment not found.');
+            return;
+          }
+          raw = res.attachmentUrl;
+        }
+        if (!raw) return;
+        if (raw.startsWith('data:')) {
+          const parts = raw.split(',');
+          const mime = parts[0].match(/:(.*?);/)?.[1] || 'application/pdf';
+          const bstr = atob(parts[1].replace(/\s/g, ''));
+          let n = bstr.length;
+          const u8arr = new Uint8Array(n);
+          while (n--) u8arr[n] = bstr.charCodeAt(n);
+          const blobUrl = URL.createObjectURL(new Blob([u8arr], { type: mime }));
+          window.open(blobUrl, '_blank', 'noopener,noreferrer');
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+          return;
+        }
+        if (raw.startsWith('http://') || raw.startsWith('https://')) {
+          window.open(raw, '_blank', 'noopener,noreferrer');
+          return;
+        }
+        const fullUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/leave-attachments/${raw.replace(/^\/+/, '')}`;
+        window.open(fullUrl, '_blank', 'noopener,noreferrer');
+      } catch {
+        alert('Unable to open attachment.');
+      }
+    };
 
   const showFeedback = (text: string, isError = false) => {
     setMsgIsError(isError);
@@ -1957,25 +2013,7 @@ export default function AdminDashboard({
                         <div>
                           <button
                             type="button"
-                            onClick={() => {
-                              try {
-                                const raw = l.attachment_url;
-                                if (!raw) return;
-                                if (raw.startsWith('data:')) {
-                                  const parts = raw.split(',');
-                                  const mime = parts[0].match(/:(.*?);/)?.[1] || 'application/pdf';
-                                  const bstr = atob(parts[1].replace(/\s/g, ''));
-                                  let n = bstr.length;
-                                  const u8arr = new Uint8Array(n);
-                                  while (n--) u8arr[n] = bstr.charCodeAt(n);
-                                  const blobUrl = URL.createObjectURL(new Blob([u8arr], { type: mime }));
-                                  window.open(blobUrl, '_blank');
-                                  setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
-                                  return;
-                                }
-                                window.open(raw, '_blank', 'noopener,noreferrer');
-                              } catch { alert('Unable to open attachment.'); }
-                            }}
+                            onClick={() => openLeaveAttachment(l.id, l.attachment_url)}
                             className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 border border-indigo-200"
                           >
                             📎 View File
@@ -2162,48 +2200,10 @@ export default function AdminDashboard({
                                         </span>
                                         {l.attachment_url && (
                                           <button
-                                            type="button"
-                                            onClick={() => {
-                                              try {
-                                                const raw = l.attachment_url;
-                                                if (!raw) return;
-
-                                                if (raw.startsWith('data:')) {
-                                                  const parts = raw.split(',');
-                                                  const mimeMatch = parts[0].match(/:(.*?);/);
-                                                  const mime = mimeMatch ? mimeMatch[1] : 'application/pdf';
-                                                  const base64Data = parts[1].replace(/\s/g, '');
-                                                  const bstr = atob(base64Data);
-                                                  let n = bstr.length;
-                                                  const u8arr = new Uint8Array(n);
-                                                  while (n--) u8arr[n] = bstr.charCodeAt(n);
-                                                  const blob = new Blob([u8arr], { type: mime });
-                                                  const blobUrl = URL.createObjectURL(blob);
-                                                  const link = document.createElement('a');
-                                                  link.href = blobUrl;
-                                                  link.target = '_blank';
-                                                  link.rel = 'noopener noreferrer';
-                                                  document.body.appendChild(link);
-                                                  link.click();
-                                                  document.body.removeChild(link);
-                                                  setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
-                                                  return;
-                                                }
-
-                                                if (raw.startsWith('http://') || raw.startsWith('https://')) {
-                                                  window.open(raw, '_blank', 'noopener,noreferrer');
-                                                  return;
-                                                }
-
-                                                const fullUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/leave-attachments/${raw.replace(/^\/+/, '')}`;
-                                                window.open(fullUrl, '_blank', 'noopener,noreferrer');
-                                              } catch (err) {
-                                                console.error('Error opening file:', err);
-                                                alert('Unable to open attachment.');
-                                              }
-                                            }}
-                                            className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition"
-                                          >
+                                          type="button"
+                                          onClick={() => openLeaveAttachment(l.id, l.attachment_url)}
+                                          className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition"
+                                        >
                                             <FileText className="h-2.5 w-2.5 text-slate-400" />
                                             <span>File</span>
                                           </button>
@@ -4643,25 +4643,7 @@ export default function AdminDashboard({
                           <div>
                             <button
                               type="button"
-                              onClick={() => {
-                                try {
-                                  const raw = l.attachment_url;
-                                  if (!raw) return;
-                                  if (raw.startsWith('data:')) {
-                                    const parts = raw.split(',');
-                                    const mime = parts[0].match(/:(.*?);/)?.[1] || 'application/pdf';
-                                    const bstr = atob(parts[1].replace(/\s/g, ''));
-                                    let n = bstr.length;
-                                    const u8arr = new Uint8Array(n);
-                                    while (n--) u8arr[n] = bstr.charCodeAt(n);
-                                    const blobUrl = URL.createObjectURL(new Blob([u8arr], { type: mime }));
-                                    window.open(blobUrl, '_blank');
-                                    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
-                                    return;
-                                  }
-                                  window.open(raw, '_blank', 'noopener,noreferrer');
-                                } catch { alert('Unable to open attachment.'); }
-                              }}
+                              onClick={() => openLeaveAttachment(l.id, l.attachment_url)}
                               className="inline-flex items-center gap-1 rounded bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 border border-slate-200 transition"
                             >
                               <FileText className="h-3 w-3 text-indigo-600" />

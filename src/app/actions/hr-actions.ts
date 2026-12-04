@@ -687,3 +687,12 @@ export async function managerRevokeAndRejectLeaveAction(
   revalidatePath('/dashboard');
   return { success: true };
 }
+export async function getLeaveAttachmentAction(leaveId: string) {
+  const { data, error } = await supabaseAdmin
+    .from('leave_requests')
+    .select('attachment_url')
+    .eq('id', leaveId)
+    .single();
+  if (error) return { error: error.message };
+  return { attachmentUrl: data?.attachment_url || null };
+}

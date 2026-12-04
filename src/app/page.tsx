@@ -35,7 +35,7 @@ export default async function HomePage() {
     supabaseAdmin.from('employees').select('id, full_name, emp_code, department').eq('is_active', true).order('full_name'),
     supabaseAdmin.from('employees').select('id, full_name'),
     supabaseAdmin.from('advance_guarantors').select('guarantor_user_id').eq('is_active_lock', true),
-    supabaseAdmin.from('leave_requests').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
+    supabaseAdmin.from('leave_requests').select('id, user_id, type, start_date, end_date, start_time, end_time, days_count, reason, remarks, status, reviewed_by, created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(30),
     supabaseAdmin.from('advance_requests').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
     supabaseAdmin.from('store_requests').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
     supabaseAdmin
@@ -47,7 +47,7 @@ export default async function HomePage() {
       supabaseAdmin.from('notifications').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(20),
       supabaseAdmin
         .from('leave_requests')
-        .select('*, applicant:employees!leave_requests_user_id_fkey(full_name, emp_code, department)')
+        .select('id, user_id, type, start_date, end_date, days_count, reason, remarks, status, manager_id, manager_status, manager_reviewed_at, reviewed_by, created_at, applicant:employees!leave_requests_user_id_fkey(full_name, emp_code, department)')
         .eq('manager_id', userId)
         .order('created_at', { ascending: false })
         .limit(40),
