@@ -53,6 +53,15 @@ export default function MobileStaffView({
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
+  // Auto-dismiss the message banner after 3.5 seconds
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => {
+      setMessage(null);
+    }, 3500);
+    return () => clearTimeout(timer);
+  }, [message]);
+
   const [localTeamRequests, setLocalTeamRequests] = useState(teamLeaveRequests);
 
   useEffect(() => {
