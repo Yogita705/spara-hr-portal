@@ -179,6 +179,8 @@ export default function AdminDashboard({
           raw = res.attachmentUrl;
         }
         if (!raw) return;
+
+        let targetUrl = raw;
         if (raw.startsWith('data:')) {
           const parts = raw.split(',');
           const mime = parts[0].match(/:(.*?);/)?.[1] || 'application/pdf';
@@ -186,17 +188,22 @@ export default function AdminDashboard({
           let n = bstr.length;
           const u8arr = new Uint8Array(n);
           while (n--) u8arr[n] = bstr.charCodeAt(n);
-          const blobUrl = URL.createObjectURL(new Blob([u8arr], { type: mime }));
-          window.open(blobUrl, '_blank', 'noopener,noreferrer');
-          setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
-          return;
+          targetUrl = URL.createObjectURL(new Blob([u8arr], { type: mime }));
+        } else if (!raw.startsWith('http://') && !raw.startsWith('https://')) {
+          targetUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/leave-attachments/${raw.replace(/^\/+/, '')}`;
         }
-        if (raw.startsWith('http://') || raw.startsWith('https://')) {
-          window.open(raw, '_blank', 'noopener,noreferrer');
-          return;
+
+        // Bypasses iOS Safari and Android Chrome popup blockers
+        const link = document.createElement('a');
+        link.href = targetUrl;
+        link.target = '_blank';
+        link.rel = 'noopener,noreferrer';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        if (raw.startsWith('data:')) {
+          setTimeout(() => URL.revokeObjectURL(targetUrl), 60000);
         }
-        const fullUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/leave-attachments/${raw.replace(/^\/+/, '')}`;
-        window.open(fullUrl, '_blank', 'noopener,noreferrer');
       } catch {
         alert('Unable to open attachment.');
       }
@@ -1378,8 +1385,8 @@ export default function AdminDashboard({
                   </button>
                 </div>
 
-                {/* Compact 4-Card Metric Strip */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {/* Modern Software-Grade Metric Cards */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                   {kpis.map((kpi) => {
                     const Icon = kpi.icon;
                     return (
@@ -1387,17 +1394,21 @@ export default function AdminDashboard({
                         key={kpi.label}
                         type="button"
                         onClick={kpi.onClick}
-                        className="group flex items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 text-left shadow-2xs transition hover:border-slate-300 hover:shadow-xs"
+                        className="group flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-2.5 sm:p-3 text-left shadow-2xs transition hover:border-slate-300 active:scale-[0.99]"
                       >
-                        <div className="min-w-0">
-                          <span className="block text-[11px] font-medium text-slate-500 truncate">{kpi.label}</span>
-                          <span className="mt-0.5 block text-lg font-semibold tracking-tight text-slate-950 tabular-nums">
-                            {kpi.value}
+                        <div className="flex items-center justify-between w-full mb-1">
+                          <span className="text-[11px] font-medium text-slate-500 leading-tight truncate">
+                            {kpi.label}
                           </span>
-                          <span className="block text-[10px] text-slate-400 truncate">{kpi.sub}</span>
+                          <div className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${kpi.iconClass}`}>
+                            <Icon className="h-3.5 w-3.5" />
+                          </div>
                         </div>
-                        <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${kpi.iconClass}`}>
-                          <Icon className="h-4 w-4" />
+                        <div className="text-base sm:text-lg font-bold tracking-tight text-slate-950 tabular-nums">
+                          {kpi.value}
+                        </div>
+                        <div className="mt-0.5 text-[10px] text-slate-400 line-clamp-1">
+                          {kpi.sub}
                         </div>
                       </button>
                     );
@@ -1406,26 +1417,45 @@ export default function AdminDashboard({
 
                 {/* Unified Switchable Queue Panel (Leave Requests, Store, Advances) */}
                 <section className="flex flex-col rounded-xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs">
-                  {/* Tab Selector Header */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/70 px-3.5 py-2">
-                    <div className="flex items-center gap-1.5 overflow-x-auto">
+                  {/* Clean Module Grid Header */}
+                  <div className="border-b border-slate-200/80 bg-slate-50/70 p-2 sm:p-2.5 space-y-2">
+                    <div className="flex items-center justify-between px-1">
+                      <span className="font-mono text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                        Action Required
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setTab(
+                            queueFilter === 'leave'
+                              ? 'leaves'
+                              : queueFilter === 'store'
+                              ? 'store'
+                              : 'advances'
+                          )
+                        }
+                        className="text-[11px] font-semibold text-slate-600 hover:text-slate-950 transition active:scale-95"
+                      >
+                        View all in module →
+                      </button>
+                    </div>
+
+                    {/* 3-Column Structured Module Cards */}
+                    <div className="grid grid-cols-3 gap-1.5">
                       {canSeeLeaves && (
                         <button
                           type="button"
                           onClick={() => setQueueFilter('leave')}
-                          className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                          className={`flex flex-col items-center sm:items-start justify-between rounded-lg p-2 text-left transition ${
                             queueFilter === 'leave'
-                              ? 'bg-slate-900 text-white shadow-2xs'
-                              : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
+                              ? 'bg-slate-900 text-white shadow-xs'
+                              : 'bg-white border border-slate-200/80 text-slate-700 hover:border-slate-300'
                           }`}
                         >
-                          <Calendar className="h-3.5 w-3.5" />
-                          <span>Leave Requests</span>
-                          <span
-                            className={`rounded-md px-1.5 py-0.2 text-[10px] font-bold tabular-nums ${
-                              queueFilter === 'leave' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
-                            }`}
-                          >
+                          <span className={`text-[10.5px] sm:text-[11px] font-medium leading-tight line-clamp-1 ${queueFilter === 'leave' ? 'text-slate-300' : 'text-slate-500'}`}>
+                            Leave Requests
+                          </span>
+                          <span className={`mt-1 font-mono text-base font-bold tabular-nums ${queueFilter === 'leave' ? 'text-white' : 'text-slate-950'}`}>
                             {queueLeaves.length}
                           </span>
                         </button>
@@ -1435,19 +1465,16 @@ export default function AdminDashboard({
                         <button
                           type="button"
                           onClick={() => setQueueFilter('store')}
-                          className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                          className={`flex flex-col items-center sm:items-start justify-between rounded-lg p-2 text-left transition ${
                             queueFilter === 'store'
-                              ? 'bg-slate-900 text-white shadow-2xs'
-                              : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
+                              ? 'bg-slate-900 text-white shadow-xs'
+                              : 'bg-white border border-slate-200/80 text-slate-700 hover:border-slate-300'
                           }`}
                         >
-                          <Package className="h-3.5 w-3.5" />
-                          <span>Store &amp; Repairs</span>
-                          <span
-                            className={`rounded-md px-1.5 py-0.2 text-[10px] font-bold tabular-nums ${
-                              queueFilter === 'store' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
-                            }`}
-                          >
+                          <span className={`text-[10.5px] sm:text-[11px] font-medium leading-tight line-clamp-1 ${queueFilter === 'store' ? 'text-slate-300' : 'text-slate-500'}`}>
+                            Store &amp; Repairs
+                          </span>
+                          <span className={`mt-1 font-mono text-base font-bold tabular-nums ${queueFilter === 'store' ? 'text-white' : 'text-slate-950'}`}>
                             {queueStore.length}
                           </span>
                         </button>
@@ -1457,40 +1484,21 @@ export default function AdminDashboard({
                         <button
                           type="button"
                           onClick={() => setQueueFilter('advance')}
-                          className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                          className={`flex flex-col items-center sm:items-start justify-between rounded-lg p-2 text-left transition ${
                             queueFilter === 'advance'
-                              ? 'bg-slate-900 text-white shadow-2xs'
-                              : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
+                              ? 'bg-slate-900 text-white shadow-xs'
+                              : 'bg-white border border-slate-200/80 text-slate-700 hover:border-slate-300'
                           }`}
                         >
-                          <IndianRupee className="h-3.5 w-3.5" />
-                          <span>Salary Advances</span>
-                          <span
-                            className={`rounded-md px-1.5 py-0.2 text-[10px] font-bold tabular-nums ${
-                              queueFilter === 'advance' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
-                            }`}
-                          >
+                          <span className={`text-[10.5px] sm:text-[11px] font-medium leading-tight line-clamp-1 ${queueFilter === 'advance' ? 'text-slate-300' : 'text-slate-500'}`}>
+                            Salary Advances
+                          </span>
+                          <span className={`mt-1 font-mono text-base font-bold tabular-nums ${queueFilter === 'advance' ? 'text-white' : 'text-slate-950'}`}>
                             {queueAdvances.length}
                           </span>
                         </button>
                       )}
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setTab(
-                          queueFilter === 'leave'
-                            ? 'leaves'
-                            : queueFilter === 'store'
-                            ? 'store'
-                            : 'advances'
-                        )
-                      }
-                      className="text-[11px] font-semibold text-slate-500 hover:text-slate-900 transition px-2 py-1"
-                    >
-                      View all in module →
-                    </button>
                   </div>
 
                   {/* TAB 1: LEAVE REQUESTS */}
@@ -1536,24 +1544,24 @@ export default function AdminDashboard({
                                     />
                                   </button>
                                 </div>
-                                <p className={`${isOpen ? 'block' : 'hidden sm:block'} text-xs text-slate-500 truncate`}>
-                                  <span className="font-medium text-slate-800 tabular-nums">
+                                <p className={`${isOpen ? 'block whitespace-normal break-words mt-1' : 'hidden sm:block truncate'} text-xs text-slate-600`}>
+                                  <span className="font-medium text-slate-900 tabular-nums">
                                     {formatDate(l.start_date)}
                                     {l.end_date && l.end_date !== l.start_date ? ` – ${formatDate(l.end_date)}` : ''}
                                   </span>
-                                  <span className="mx-2 text-slate-300">·</span>
-                                  <span className="font-semibold text-slate-700">{formatLeaveDuration(l)}</span>
+                                  <span className="mx-1.5 text-slate-300">·</span>
+                                  <span className="font-semibold text-slate-800">{formatLeaveDuration(l)}</span>
                                   {l.reason ? ` — ${formatReason(l.reason)}` : ''}
                                 </p>
                                 {latestNote && (
-                                  <p className="truncate text-[11px] text-slate-400">
+                                  <p className={`${isOpen ? 'whitespace-normal break-words mt-1' : 'truncate'} text-[11px] text-amber-800 font-medium bg-amber-50 rounded px-1.5 py-0.5 inline-block`}>
                                     Note: {latestNote.text}
                                   </p>
                                 )}
                               </div>
                             </div>
 
-                            <div className={`${isOpen ? 'flex' : 'hidden sm:flex'} items-center gap-1.5 shrink-0 pl-11 sm:pl-0`}>
+                            <div className={`${isOpen ? 'grid grid-cols-3 gap-2 w-full pt-2 border-t border-slate-100 sm:flex sm:w-auto sm:border-0 sm:pt-0' : 'hidden sm:flex'} items-center gap-1.5 shrink-0 pl-11 sm:pl-0`}>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1954,7 +1962,17 @@ export default function AdminDashboard({
                       {isOpen && (
                         <div className="mt-3 space-y-2.5 border-t border-slate-100 pt-3">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">Application Details</span>
+                            <div className="flex items-center gap-1.5">
+                              <span className="rounded bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 border border-blue-200/60">
+                                {formatLeaveDuration(l)}
+                              </span>
+                              {l.type === 'short_leave' && l.start_time && (
+                                <span className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2 py-0.5 font-mono text-[10px] font-bold text-indigo-700 border border-indigo-200/60">
+                                  <Clock className="h-3 w-3" />
+                                  {l.start_time}–{l.end_time}
+                                </span>
+                              )}
+                            </div>
                             <button
                               type="button"
                               onClick={() => openEmployeeHistory(l.applicant, l.user_id)}
@@ -1964,20 +1982,6 @@ export default function AdminDashboard({
                               <span>Full History</span>
                             </button>
                           </div>
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                        <span className="rounded bg-blue-50 px-2 py-0.5 font-semibold text-blue-700 border border-blue-200/60">
-                          {formatLeaveDuration(l)}
-                        </span>
-                        {l.type === 'short_leave' && l.start_time && (
-                          <span className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2 py-0.5 font-mono text-[10px] font-bold text-indigo-700 border border-indigo-200/60">
-                            <Clock className="h-3 w-3" />
-                            {l.start_time}–{l.end_time}
-                          </span>
-                        )}
-                        <span className="rounded bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
-                          {remaining}d left
-                        </span>
-                      </div>
 
                       {/* Reason & Office Remark */}
                       {l.reason && (
