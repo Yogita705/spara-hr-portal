@@ -1930,15 +1930,9 @@ const [previewAttachment, setPreviewAttachment] = useState<{ url: string; isImag
                             <p className="font-semibold text-slate-950 truncate text-xs leading-tight">
                               {l.applicant?.full_name}
                             </p>
-                            <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-500 font-mono">
-                              <span className="font-semibold text-slate-800">
-                                {formatLeaveDuration(l)}
-                              </span>
-                              <span>·</span>
-                              <span className="truncate">
-                                {isDateRange ? `${formatDate(l.start_date)} → ${formatDate(l.end_date)}` : formatDate(l.start_date)}
-                              </span>
-                            </div>
+                            <p className="font-mono text-[10px] text-slate-500 whitespace-nowrap mt-0.5">
+                              <span className="font-semibold text-slate-800">{formatLeaveDuration(l)}</span> from {formatDate(l.start_date)}
+                            </p>
                           </div>
                         </div>
 
