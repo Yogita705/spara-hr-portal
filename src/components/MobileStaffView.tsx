@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Calendar, IndianRupee, Package, ShieldCheck,
-  Bell, LogOut, Search, Home, ArrowLeft, ChevronRight,
+  Bell, LogOut, Search, Home, ArrowLeft, ChevronRight, UserCheck,
 } from 'lucide-react';
 import {
   applyLeaveAction,
@@ -13,7 +13,7 @@ import {
   createStoreRequestAction,
   markNotificationsReadAction,
   managerReviewLeaveAction,
-  managerRevokeAndRejectLeaveAction,
+  undoManagerLeaveReviewAction,
 } from '@/app/actions/hr-actions';
 import { logoutAction } from '@/app/actions/auth-actions';
 
@@ -44,9 +44,17 @@ export default function MobileStaffView({
   notifications: any[];
   teamLeaveRequests?: any[];
 }) {
-  const [activeTab, setActiveTab] = useState<'home' | 'leave' | 'advance' | 'store' | 'alerts'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'leave' | 'advance' | 'store' | 'alerts' | 'approvals'>('home');
   const [teamApprovalTab, setTeamApprovalTab] = useState<'pending' | 'reviewed'>('pending');
+  const [seniorNotes, setSeniorNotes] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const pendingTeamRequests = (teamLeaveRequests || []).filter(
+    (tl) => tl.manager_status === 'pending' || !tl.manager_status
+  );
+  const reviewedTeamRequests = (teamLeaveRequests || []).filter(
+    (tl) => tl.manager_status && tl.manager_status !== 'pending'
+  );
   // Supabase ke preferred_lang ke hisaab se default language set hogi
   const [lang, setLang] = useState<'hi' | 'en'>(currentUser.preferred_lang === 'en' ? 'en' : 'hi');
   const t = (hi: string, en: string) => (lang === 'hi' ? hi : en);
@@ -483,172 +491,6 @@ export default function MobileStaffView({
           </div>
         )}
 
-        {/* TEAM LEAVE APPROVAL & DECISIONS BANNER */}
-        {teamLeaveRequests.length > 0 && (() => {
-          const pendingTeamRequests = teamLeaveRequests.filter((tl) => tl.manager_status === 'pending' || !tl.manager_status);
-          const reviewedTeamRequests = teamLeaveRequests.filter((tl) => tl.manager_status && tl.manager_status !== 'pending');
-
-          return (
-            <div className="rounded-2xl border-2 border-sky-400 bg-sky-50/80 p-3.5 shadow-sm space-y-2.5">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 font-bold text-sky-950 text-xs">
-                  <Calendar className="h-4 w-4 text-sky-700" />
-                  <span>{t('टीम अप्रूवल डेस्क', 'Team Approval Desk')}</span>
-                </div>
-                
-                {/* Pending vs Decisions Tabs */}
-                <div className="flex rounded-lg border border-sky-200 bg-white p-0.5 text-[10px] font-semibold">
-                  <button
-                    type="button"
-                    onClick={() => setTeamApprovalTab('pending')}
-                    className={`rounded-md px-2 py-1 transition ${
-                      teamApprovalTab === 'pending' ? 'bg-sky-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {t('पेंडिंग', 'Pending')} ({pendingTeamRequests.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTeamApprovalTab('reviewed')}
-                    className={`rounded-md px-2 py-1 transition ${
-                      teamApprovalTab === 'reviewed' ? 'bg-sky-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {t('फैसले / Undo', 'Decisions')} ({reviewedTeamRequests.length})
-                  </button>
-                </div>
-              </div>
-
-              {/* TAB 1: PENDING REQUESTS */}
-              {teamApprovalTab === 'pending' && (
-                <div className="space-y-2">
-                  {pendingTeamRequests.length === 0 ? (
-                    <p className="rounded-xl bg-white p-3 text-center text-xs text-slate-400">
-                      {t('कोई पेंडिंग अर्ज़ी नहीं है।', 'No pending leave approvals.')}
-                    </p>
-                  ) : (
-                    pendingTeamRequests.map((tl) => {
-                      const app = Array.isArray(tl.applicant) ? tl.applicant[0] : tl.applicant;
-                      return (
-                        <div key={tl.id} className="rounded-xl bg-white p-3 shadow-xs space-y-2">
-                          <p className="text-xs text-slate-800 leading-relaxed">
-                            <strong>{app?.full_name}</strong> ({app?.emp_code}) applied for{' '}
-                            <strong>{formatLeaveDuration(tl)}</strong> on{' '}
-                            <strong>{formatDate(tl.start_date)}</strong>
-                            {tl.end_date && tl.end_date !== tl.start_date ? ` → ${formatDate(tl.end_date)}` : ''}.
-                            {tl.reason ? ` Reason: ${tl.reason}` : ''}
-                          </p>
-                          <div className="flex gap-2">
-                            <button
-                              disabled={busy}
-                              onClick={async () => {
-                                setBusy(true);
-                                const res = await managerReviewLeaveAction(tl.id, currentUser.id, true);
-                                setBusy(false);
-                                setMessage(res.error ? { type: 'err', text: res.error } : { type: 'ok', text: `Forwarded ${app?.full_name}'s leave to MDO!` });
-                                router.refresh();
-                              }}
-                              className="flex-1 rounded-xl bg-emerald-600 py-2 text-xs font-bold text-white shadow-2xs active:scale-95 disabled:opacity-50"
-                            >
-                              Yes · Forward to MDO
-                            </button>
-                            <button
-                              disabled={busy}
-                              onClick={async () => {
-                                setBusy(true);
-                                const res = await managerReviewLeaveAction(tl.id, currentUser.id, false);
-                                setBusy(false);
-                                setMessage(res.error ? { type: 'err', text: res.error } : { type: 'ok', text: `Rejected ${app?.full_name}'s leave.` });
-                                router.refresh();
-                              }}
-                              className="flex-1 rounded-xl bg-rose-600 py-2 text-xs font-bold text-white shadow-2xs active:scale-95 disabled:opacity-50"
-                            >
-                              No · Reject
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              )}
-
-              {/* TAB 2: DECISIONS & UNDO / REJECT BUTTON */}
-              {teamApprovalTab === 'reviewed' && (
-                <div className="space-y-2">
-                  {reviewedTeamRequests.length === 0 ? (
-                    <p className="rounded-xl bg-white p-3 text-center text-xs text-slate-400">
-                      {t('कोई पिछला फैसला दर्ज नहीं है।', 'No past decisions found.')}
-                    </p>
-                  ) : (
-                    reviewedTeamRequests.map((tl) => {
-                      const app = Array.isArray(tl.applicant) ? tl.applicant[0] : tl.applicant;
-                      const isApproved = tl.manager_status === 'approved';
-
-                      return (
-                        <div key={tl.id} className="rounded-xl bg-white p-3 shadow-xs space-y-2">
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <p className="text-xs font-bold text-slate-900">
-                                {app?.full_name} <span className="font-mono text-[10px] text-slate-400">({app?.emp_code})</span>
-                              </p>
-                              <p className="font-mono text-[10px] text-slate-500">
-                                {formatDate(tl.start_date)} · {formatLeaveDuration(tl)}
-                              </p>
-                            </div>
-                            <span className={`rounded-md px-1.5 py-0.5 font-mono text-[9px] font-bold ${
-                              isApproved ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
-                            }`}>
-                              {isApproved ? '✓ APPROVED' : '✕ DECLINED'}
-                            </span>
-                          </div>
-
-                          {tl.remarks && (
-                            <p className="rounded-lg bg-slate-50 p-1.5 text-[10px] text-slate-600">
-                              💬 {tl.remarks}
-                            </p>
-                          )}
-
-                          <div className="flex items-center justify-between border-t border-slate-100 pt-2">
-                            {isApproved ? (
-                              <button
-                                disabled={busy}
-                                onClick={async () => {
-                                  const reason = window.prompt(t('Leave ko reject karne ki wajah / note likhein:', 'Reason to reject this leave:'));
-                                  if (reason && reason.trim()) {
-                                    setBusy(true);
-                                    const res = await managerRevokeAndRejectLeaveAction(tl.id, currentUser.id, reason.trim());
-                                    setBusy(false);
-                                    if (res.error) setMessage({ type: 'err', text: res.error });
-                                    else {
-                                      setMessage({ type: 'ok', text: t('Approval wapas lekar leave Reject kar di gayi!', 'Leave approval cancelled & rejected!') });
-                                      router.refresh();
-                                    }
-                                  }
-                                }}
-                                className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-800 shadow-2xs transition active:scale-95 disabled:opacity-50"
-                              >
-                                ❌ {t('Undo & Reject With Note', 'Undo & Reject With Note')}
-                              </button>
-                            ) : (
-                              <span className="font-mono text-[10px] text-rose-600 font-semibold">
-                                {t('यह अर्ज़ी अस्वीकार (Rejected) है', 'Declined by Senior')}
-                              </span>
-                            )}
-                            <span className="font-mono text-[9px] text-slate-400">
-                              {tl.manager_reviewed_at ? formatDate(tl.manager_reviewed_at) : ''}
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })()}
-
         {/* GUARANTOR PERMISSION BANNER */}
         {guarantorRequests.length > 0 && (
           <div className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 shadow-sm">
@@ -867,6 +709,204 @@ export default function MobileStaffView({
               </div>
             </div>
           </>
+        )}
+
+        {/* DEDICATED APPROVALS DESK VIEW */}
+        {activeTab === 'approvals' && (
+          <div className="space-y-3">
+            {/* Top Sub-Nav Switcher */}
+            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-1 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setTeamApprovalTab('pending')}
+                className={`flex-1 rounded-lg py-2 text-center text-xs font-bold transition ${
+                  teamApprovalTab === 'pending'
+                    ? 'bg-[#090D16] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                ⏳ {t('पेंडिंग', 'Pending')} ({pendingTeamRequests.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setTeamApprovalTab('reviewed')}
+                className={`flex-1 rounded-lg py-2 text-center text-xs font-bold transition ${
+                  teamApprovalTab === 'reviewed'
+                    ? 'bg-[#090D16] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                📋 {t('फैसले (History)', 'Decisions')} ({reviewedTeamRequests.length})
+              </button>
+            </div>
+
+            {/* TAB 1: PENDING (APPROVE / REJECT WITH OPTIONAL NOTE) */}
+            {teamApprovalTab === 'pending' && (
+              <div className="space-y-2.5">
+                {pendingTeamRequests.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-400">
+                    {t('कोई पेंडिंग अर्ज़ी नहीं है।', 'No pending leave requests.')}
+                  </div>
+                ) : (
+                  pendingTeamRequests.map((tl) => {
+                    const app = Array.isArray(tl.applicant) ? tl.applicant[0] : tl.applicant;
+                    const note = seniorNotes[tl.id] || '';
+
+                    return (
+                      <div key={tl.id} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="text-xs font-bold text-slate-900">
+                              {app?.full_name}{' '}
+                              <span className="font-mono text-[10px] text-slate-400">({app?.emp_code})</span>
+                            </p>
+                            <p className="font-mono text-[11px] text-slate-600 mt-0.5">
+                              {formatLeaveDuration(tl)} · {formatDate(tl.start_date)}
+                              {tl.end_date && tl.end_date !== tl.start_date ? ` → ${formatDate(tl.end_date)}` : ''}
+                            </p>
+                          </div>
+                          <span className="rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 font-mono text-[9px] font-bold text-amber-800">
+                            PENDING
+                          </span>
+                        </div>
+
+                        {tl.reason && (
+                          <div className="rounded-xl bg-slate-50 p-2.5 text-xs text-slate-700">
+                            <strong className="text-slate-900">Reason:</strong> {tl.reason}
+                          </div>
+                        )}
+
+                        {/* Note Input */}
+                        <div>
+                          <input
+                            type="text"
+                            placeholder={t('नोट / वजह लिखें (Optional)...', 'Add a remark / note (Optional)...')}
+                            value={note}
+                            onChange={(e) => setSeniorNotes({ ...seniorNotes, [tl.id]: e.target.value })}
+                            className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-900 outline-none focus:border-slate-900 focus:bg-white"
+                          />
+                        </div>
+
+                        {/* Action Buttons */}
+                        <div className="flex gap-2 pt-1">
+                          <button
+                            disabled={busy}
+                            onClick={async () => {
+                              setBusy(true);
+                              const res = await managerReviewLeaveAction(tl.id, currentUser.id, true, note);
+                              setBusy(false);
+                              if (res.error) setMessage({ type: 'err', text: res.error });
+                              else {
+                                setMessage({ type: 'ok', text: `Forwarded ${app?.full_name}'s leave to MDO!` });
+                                router.refresh();
+                              }
+                            }}
+                            className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white shadow-2xs active:scale-95 disabled:opacity-50"
+                          >
+                            ✓ {t('Approve (MDO को भेजें)', 'Approve')}
+                          </button>
+                          <button
+                            disabled={busy}
+                            onClick={async () => {
+                              setBusy(true);
+                              const res = await managerReviewLeaveAction(tl.id, currentUser.id, false, note);
+                              setBusy(false);
+                              if (res.error) setMessage({ type: 'err', text: res.error });
+                              else {
+                                setMessage({ type: 'ok', text: `Rejected ${app?.full_name}'s leave.` });
+                                router.refresh();
+                              }
+                            }}
+                            className="flex-1 rounded-xl bg-rose-600 py-2.5 text-xs font-bold text-white shadow-2xs active:scale-95 disabled:opacity-50"
+                          >
+                            ✕ {t('Reject करें', 'Reject')}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+
+            {/* TAB 2: DECISIONS & UNDO (REVERTS TO PENDING) */}
+            {teamApprovalTab === 'reviewed' && (
+              <div className="space-y-2.5">
+                {reviewedTeamRequests.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-400">
+                    {t('कोई पिछला फैसला दर्ज नहीं है।', 'No past decisions found.')}
+                  </div>
+                ) : (
+                  reviewedTeamRequests.map((tl) => {
+                    const app = Array.isArray(tl.applicant) ? tl.applicant[0] : tl.applicant;
+                    const isApproved = tl.manager_status === 'approved';
+
+                    return (
+                      <div key={tl.id} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="text-xs font-bold text-slate-900">
+                              {app?.full_name}{' '}
+                              <span className="font-mono text-[10px] text-slate-400">({app?.emp_code})</span>
+                            </p>
+                            <p className="font-mono text-[10px] text-slate-500 mt-0.5">
+                              {formatDate(tl.start_date)} · {formatLeaveDuration(tl)}
+                            </p>
+                          </div>
+                          <span
+                            className={`rounded-md px-2 py-0.5 font-mono text-[9px] font-bold ${
+                              isApproved ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                            }`}
+                          >
+                            {isApproved ? '✓ APPROVED' : '✕ DECLINED'}
+                          </span>
+                        </div>
+
+                        {tl.remarks && (
+                          <p className="rounded-lg bg-slate-50 p-2 text-[11px] text-slate-600">
+                            💬 {tl.remarks}
+                          </p>
+                        )}
+
+                        {/* FLOW: UNDO BUTTON (REVERTS TO PENDING & FLIPS TO PENDING TAB) */}
+                        <div className="flex items-center justify-between border-t border-slate-100 pt-2">
+                          <button
+                            disabled={busy}
+                            onClick={async () => {
+                              setBusy(true);
+                              const res = await undoManagerLeaveReviewAction(tl.id, currentUser.id);
+                              setBusy(false);
+                              if (res.error) {
+                                setMessage({ type: 'err', text: res.error });
+                              } else {
+                                setMessage({
+                                  type: 'ok',
+                                  text: t(
+                                    'फैसला वापस ले लिया गया! यह अर्ज़ी अब Pending में है, अपनी मर्ज़ी से Note डालकर Approve या Reject करें।',
+                                    'Decision reverted! Leave is back in Pending.'
+                                  ),
+                                });
+                                // Automatically switch to Pending tab so senior can decide!
+                                setTeamApprovalTab('pending');
+                                router.refresh();
+                              }
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 shadow-2xs transition active:scale-95 disabled:opacity-50"
+                          >
+                            ↩ {t('Undo (वापस Pending में भेजें)', 'Undo to Pending')}
+                          </button>
+
+                          <span className="font-mono text-[9px] text-slate-400">
+                            {tl.manager_reviewed_at ? formatDate(tl.manager_reviewed_at) : ''}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+          </div>
         )}
 
         {/* ALERTS TAB */}
@@ -1401,10 +1441,20 @@ export default function MobileStaffView({
       </div>
 
       {/* Pinned Bottom Navigation Dock (Always 100% Visible) */}
-      <nav className="shrink-0 border-t border-slate-200/80 bg-white/95 px-2.5 py-1.5 backdrop-blur-xl">
-        <div className="grid grid-cols-5 gap-1">
+      <nav className="shrink-0 border-t border-slate-200/80 bg-white/95 px-1.5 py-1.5 backdrop-blur-xl">
+        <div className={`grid ${teamLeaveRequests.length > 0 ? 'grid-cols-6' : 'grid-cols-5'} gap-0.5`}>
           {[
             { id: 'home', icon: Home, label: t('होम', 'Home') },
+            ...(teamLeaveRequests.length > 0
+              ? [
+                  {
+                    id: 'approvals',
+                    icon: UserCheck,
+                    label: t('टीम', 'Team'),
+                    badge: pendingTeamRequests.length > 0 ? pendingTeamRequests.length : undefined,
+                  },
+                ]
+              : []),
             { id: 'leave', icon: Calendar, label: t('छुट्टी', 'Leave') },
             { id: 'advance', icon: IndianRupee, label: t('एडवांस', 'Advance') },
             { id: 'store', icon: Package, label: t('स्टोर', 'Store') },
@@ -1427,9 +1477,11 @@ export default function MobileStaffView({
                 }`}
               >
                 <Icon className="h-4 w-4" />
-                <span className="mt-0.5 text-[10px] font-semibold">{nav.label}</span>
+                <span className="mt-0.5 text-[9px] font-semibold tracking-tight">{nav.label}</span>
                 {nav.badge ? (
-                  <span className="absolute right-2.5 top-1 h-2 w-2 rounded-full bg-rose-500" />
+                  <span className="absolute right-1 top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[8px] font-bold text-white">
+                    {nav.badge}
+                  </span>
                 ) : null}
               </button>
             );
